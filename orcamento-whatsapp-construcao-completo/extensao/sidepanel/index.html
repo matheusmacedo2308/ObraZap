@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ObraZap — Orçamento Rápido</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l7-4 7 4v14" />
+            <path d="M9 21v-6h6v6" />
+            <path d="M9 10h6" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>ObraZap</h1>
+            <span class="brand-tag">Orçamentos</span>
+          </div>
+          <p id="statusConexao" class="status-pill status-verificando">Conectando...</p>
+        </div>
+      </div>
+      <button id="btnToggleConfig" class="icon-btn" title="Configurações da loja e licença" aria-label="Configurações">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
+    </header>
+
+    <section id="painelConfig" class="card config-panel oculto">
+      <div class="card-title-row">
+        <h2>Configurações da Empresa</h2>
+      </div>
+
+      <label class="field-label" for="selectModoOperacao">Modo de Operação</label>
+      <select id="selectModoOperacao">
+        <option value="auto">Automático (Servidor da loja ou Demo Offline)</option>
+        <option value="servidor">Somente Servidor da Loja (Nuvem / Local)</option>
+        <option value="offline">Demonstração Offline (Sem Node.js)</option>
+      </select>
+
+      <label class="field-label" for="inputNomeLoja">Nome da Loja (WhatsApp e PDF)</label>
+      <input id="inputNomeLoja" type="text" placeholder="Ex: Casa & Obra Materiais" />
+
+      <label class="field-label" for="inputBackendUrl">URL do Servidor Backend (Nuvem ou Local)</label>
+      <input id="inputBackendUrl" type="url" placeholder="https://sua-api.onrender.com ou http://localhost:3001" />
+
+      <label class="field-label" for="inputTokenLoja">Chave de Licença da Loja (Token)</label>
+      <input id="inputTokenLoja" type="password" placeholder="Opcional em modo teste local; obrigatório em produção" />
+
+      <div class="config-divider">Regras Padrão de Desconto e Parcelamento</div>
+
+      <div class="config-grid-2">
+        <div>
+          <label class="mini-label" for="inputDescPix">Desconto PIX (%)</label>
+          <input id="inputDescPix" type="number" min="0" max="100" step="0.5" placeholder="5" />
+        </div>
+        <div>
+          <label class="mini-label" for="inputDescDinheiro">Desconto Dinheiro (%)</label>
+          <input id="inputDescDinheiro" type="number" min="0" max="100" step="0.5" placeholder="5" />
+        </div>
+        <div>
+          <label class="mini-label" for="inputDescDebito">Desc. Cartão Débito (%)</label>
+          <input id="inputDescDebito" type="number" min="0" max="100" step="0.5" placeholder="0" />
+        </div>
+        <div>
+          <label class="mini-label" for="inputDescCreditoAvista">Desc. Crédito 1x (%)</label>
+          <input id="inputDescCreditoAvista" type="number" min="0" max="100" step="0.5" placeholder="0" />
+        </div>
+        <div>
+          <label class="mini-label" for="inputMaxParcelas">Máx. Parcelas Cartão</label>
+          <input id="inputMaxParcelas" type="number" min="1" max="24" step="1" placeholder="10" />
+        </div>
+        <div>
+          <label class="mini-label" for="inputParcelasSemJuros">Sem Juros Até (x)</label>
+          <input id="inputParcelasSemJuros" type="number" min="1" max="24" step="1" placeholder="3" />
+        </div>
+      </div>
+
+      <label class="mini-label" for="inputJurosParcelado">Acréscimo acima das parcelas sem juros (% total)</label>
+      <input id="inputJurosParcelado" type="number" min="0" max="100" step="0.5" placeholder="0" />
+
+      <p class="hint">
+        A chave da API do SaaS/ERP fica protegida exclusivamente no servidor backend. Na extensão vai apenas o Token de Licença da loja.
+      </p>
+
+      <div class="config-actions">
+        <button id="btnSalvarConfig" class="btn btn-primary btn-sm">Salvar Configurações</button>
+        <button id="btnFecharConfig" class="btn btn-outline btn-sm">Fechar</button>
+      </div>
+    </section>
+
+    <section class="card input-card">
+      <div class="label-row">
+        <label class="field-label" for="textoPedido">Pedido copiado do WhatsApp:</label>
+        <button id="btnPreencherExemplo" type="button" class="link-btn">Inserir exemplo</button>
+      </div>
+      <textarea
+        id="textoPedido"
+        rows="4"
+        placeholder="Ex: 200 blocos, 20 sacos de cimento, 5 barras de ferro 10mm e 2 joelho 1/2 com rosca"
+      ></textarea>
+      <div class="input-footer">
+        <span class="shortcut-hint">Atalho: Ctrl + Enter</span>
+        <button id="btnGerar" class="btn btn-primary">
+          Gerar Orçamento
+        </button>
+      </div>
+      <p id="erroMensagem" class="error-box oculto" role="alert"></p>
+    </section>
+
+    <section id="secaoResultado" class="card result-card oculto">
+      <div class="quote-header">
+        <div>
+          <h2>Orçamento Gerado</h2>
+          <p id="textoEmissao" class="emission-date"></p>
+        </div>
+        <span id="badgeModo" class="mode-tag"></span>
+      </div>
+
+      <div id="alertaGeral" class="warning-banner oculto"></div>
+
+      <div class="client-freight-grid">
+        <div>
+          <label class="mini-label" for="inputNomeCliente">Cliente / Obra (opcional)</label>
+          <input id="inputNomeCliente" type="text" placeholder="Ex: João - Obra Centro" />
+        </div>
+        <div>
+          <label class="mini-label" for="inputValorFrete">Frete / Entrega (R$)</label>
+          <input id="inputValorFrete" type="number" min="0" step="1" value="0" placeholder="0,00" />
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="quote-table">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="num">Qtd.</th>
+              <th class="num">Unit.</th>
+              <th class="num">Subtotal</th>
+              <th>Estoque</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaItens"></tbody>
+        </table>
+      </div>
+
+      <div class="payment-box">
+        <div class="payment-box-title">Forma de Pagamento &amp; Desconto</div>
+        <div class="payment-controls-grid">
+          <div class="col-span-2">
+            <label class="mini-label" for="selectFormaPagamento">Forma de Pagamento</label>
+            <select id="selectFormaPagamento">
+              <option value="padrao">Preço de Tabela (Sem desconto/juros)</option>
+              <option value="pix">PIX</option>
+              <option value="dinheiro">Dinheiro</option>
+              <option value="debito">Cartão de Débito</option>
+              <option value="credito">Cartão de Crédito (1x ou Parcelado)</option>
+            </select>
+          </div>
+          <div id="grupoDescontoPercentual" class="oculto">
+            <label class="mini-label" id="labelPercentualAjuste" for="inputPercentualAjuste">Desconto (%)</label>
+            <input id="inputPercentualAjuste" type="number" min="0" max="100" step="0.5" value="0" />
+          </div>
+          <div id="grupoParcelas" class="oculto">
+            <label class="mini-label" for="selectParcelas">Parcelamento</label>
+            <select id="selectParcelas"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="totals-card">
+        <div class="subtotal-line" id="linhaSubtotalProdutos">
+          <span>Subtotal dos Itens</span>
+          <span id="valorSubtotalProdutos">R$ 0,00</span>
+        </div>
+        <div class="subtotal-line oculto" id="linhaFrete">
+          <span>Frete / Entrega</span>
+          <span id="valorFreteResumo">R$ 0,00</span>
+        </div>
+        <div class="adjustment-line oculto" id="linhaAjustePagamento">
+          <span id="textoAjustePagamento">Desconto</span>
+          <span id="valorAjustePagamento">- R$ 0,00</span>
+        </div>
+        <div class="total-bar">
+          <div>
+            <span class="total-label">TOTAL FINAL</span>
+            <span id="textoParcelamentoResumo" class="installment-sub oculto"></span>
+          </div>
+          <strong id="valorTotalGeral">R$ 0,00</strong>
+        </div>
+      </div>
+
+      <div class="print-options-box">
+        <div class="print-options-header">
+          <span>Opções de PDF &amp; Impressora</span>
+        </div>
+        <div class="print-controls-grid">
+          <div>
+            <label class="mini-label" for="selectFormatoPapel">Tamanho do Papel</label>
+            <select id="selectFormatoPapel">
+              <option value="A4">A4 (210 × 297 mm)</option>
+              <option value="A5">A5 (Meia folha)</option>
+              <option value="A3">A3 (Folha grande)</option>
+              <option value="A2">A2 (Formato planta)</option>
+              <option value="80mm">Bobina Térmica 80mm</option>
+            </select>
+          </div>
+          <div>
+            <label class="mini-label" for="selectModoCor">Cor da Impressão</label>
+            <select id="selectModoCor">
+              <option value="color">Colorido</option>
+              <option value="bw">Preto e Branco (P&amp;B)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions-grid">
+        <button id="btnCopiarWhatsApp" class="btn btn-whatsapp">
+          Copiar para WhatsApp
+        </button>
+        <button id="btnBaixarPdf" class="btn btn-secondary">
+          Baixar PDF
+        </button>
+        <button id="btnImprimir" class="btn btn-accent-outline">
+          Imprimir / Impressora
+        </button>
+        <button id="btnLimpar" class="btn btn-outline btn-full">
+          Limpar e Novo Pedido
+        </button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast oculto" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="local-engine.js"></script>
+  <script src="pdf-generator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Imprimir Orçamento — ObraZap</title>
+  <style id="dynamicPageStyle"></style>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .toolbar {
+      max-width: 900px;
+      margin: 0 auto 18px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .toolbar-info {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .toolbar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .toolbar select, .toolbar button {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: none;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn-print {
+      background: #ea580c;
+      color: #ffffff;
+    }
+    .btn-close {
+      background: #334155;
+      color: #ffffff;
+    }
+    .sheet {
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+      border-radius: 6px;
+    }
+    .sheet.size-A4 { width: 210mm; min-height: 297mm; }
+    .sheet.size-A5 { width: 148mm; min-height: 210mm; padding: 14px; font-size: 11px; }
+    .sheet.size-A3 { width: 297mm; min-height: 420mm; padding: 32px; font-size: 14px; }
+    .sheet.size-A2 { width: 420mm; min-height: 594mm; padding: 40px; font-size: 16px; }
+    .sheet.size-80mm { width: 80mm; padding: 8px; font-size: 11px; }
+
+    .doc-header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 14px 18px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .doc-header h1 { margin: 0; font-size: 1.25em; }
+    .doc-header p { margin: 3px 0 0; color: #fdba74; font-size: 0.85em; }
+    .doc-date { font-weight: 700; font-size: 0.9em; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 8px;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+    .num { text-align: right; white-space: nowrap; }
+    .warn { color: #dc2626; font-weight: 700; }
+    .not-found { color: #b45309; font-weight: 700; }
+
+    .total-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border: 2px solid #ea580c;
+      background: #fff7ed;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 1.15em;
+      color: #c2410c;
+    }
+
+    /* Layout específico para Bobina Térmica 80mm */
+    .size-80mm .doc-header {
+      display: block;
+      padding: 8px;
+      text-align: center;
+    }
+    .size-80mm th, .size-80mm td {
+      padding: 4px 3px;
+      font-size: 10px;
+    }
+    .size-80mm .total-box {
+      padding: 8px;
+      font-size: 13px;
+    }
+
+    /* Modo Preto e Branco (P&B) */
+    .sheet.bw, .sheet.bw * {
+      filter: grayscale(100%);
+    }
+    .sheet.bw .doc-header {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: 2px solid #000000;
+    }
+    .sheet.bw .doc-header p {
+      color: #222222 !important;
+    }
+    .sheet.bw th {
+      background: #e5e5e5 !important;
+      color: #000000 !important;
+    }
+    .sheet.bw th, .sheet.bw td {
+      border-color: #000000 !important;
+      color: #000000 !important;
+    }
+    .sheet.bw .total-box {
+      background: #f2f2f2 !important;
+      border-color: #000000 !important;
+      color: #000000 !important;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+        margin: 0;
+      }
+      .toolbar {
+        display: none !important;
+      }
+      .sheet {
+        box-shadow: none;
+        border-radius: 0;
+        margin: 0;
+        width: 100% !important;
+        min-height: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-info" id="infoFormato">Preparando impressão...</div>
+    <div class="toolbar-actions">
+      <select id="selFormato">
+        <option value="A4">Papel A4</option>
+        <option value="A5">Papel A5</option>
+        <option value="A3">Papel A3</option>
+        <option value="A2">Papel A2</option>
+        <option value="80mm">Bobina 80mm</option>
+      </select>
+      <select id="selCor">
+        <option value="color">Colorido</option>
+        <option value="bw">Preto e Branco</option>
+      </select>
+      <button id="btnImprimirAgora" class="btn-print">Selecionar Impressora / Imprimir</button>
+      <button id="btnFechar" class="btn-close">Fechar</button>
+    </div>
+  </div>
+
+  <main id="folha" class="sheet size-A4"></main>
+
+  <script src="print.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "loja-modelo",
+    "nome": "Casa & Obra Materiais (Exemplo Multi-Loja)",
+    "token": "chave-secreta-loja-exemplo-001",
+    "ativa": true,
+    "useMock": true,
+    "saasTipo": "generico",
+    "saasApiUrl": "https://api.seusaas.com.br/v1",
+    "saasApiKey": "coloque_aqui_a_chave_do_saas_desta_loja",
+    "saasAuthHeader": "Authorization",
+    "saasAuthPrefix": "Bearer"
+  }
+]

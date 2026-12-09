@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: orcamento-whatsapp-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: USE_MOCK
+        value: "true"
+      - key: AI_PROVIDER
+        value: "openai"
+      - key: AI_MODEL
+        value: "gpt-4o-mini"
+      - key: SAAS_NAME
+        value: "[NOME DO SAAS AQUI]"
+      - key: SAAS_API_URL
+        sync: false
+      - key: SAAS_API_KEY
+        sync: false
+      - key: AI_API_KEY
+        sync: false
