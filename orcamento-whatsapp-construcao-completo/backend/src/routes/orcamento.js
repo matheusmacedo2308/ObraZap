@@ -7,7 +7,6 @@ const {
   listarPreferenciasLoja,
   limparPreferenciasLoja
 } = require('../services/memoriaLoja');
-const { extrairTextoDeMidia } = require('../services/midiaParser');
 const { autenticarLoja } = require('../middleware/authLoja');
 
 const router = express.Router();
@@ -193,26 +192,6 @@ router.get('/memoria-sinonimos', autenticarLoja, (req, res) => {
 router.delete('/memoria-sinonimos', autenticarLoja, (req, res) => {
   limparPreferenciasLoja(req.loja?.id);
   return res.json({ sucesso: true });
-});
-
-/**
- * POST /interpretar-midia
- * Transcreve áudio do WhatsApp ou lê foto de lista manuscrita.
- */
-router.post('/interpretar-midia', autenticarLoja, async (req, res) => {
-  try {
-    const { tipo, mimeType, base64, nomeArquivo } = req.body || {};
-    if (!tipo || !mimeType || !base64) {
-      return res.status(400).json({ erro: 'Envie tipo (imagem ou audio), mimeType e base64.' });
-    }
-    const resultado = await extrairTextoDeMidia({ tipo, mimeType, base64, nomeArquivo });
-    return res.json({ sucesso: true, ...resultado });
-  } catch (erro) {
-    const status = erro.statusCode || 500;
-    return res.status(status).json({
-      erro: erro.message || 'Erro ao interpretar mídia.'
-    });
-  }
 });
 
 module.exports = router;

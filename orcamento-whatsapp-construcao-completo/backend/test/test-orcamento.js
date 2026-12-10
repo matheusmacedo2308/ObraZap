@@ -122,7 +122,7 @@ async function executarTestes() {
     assert.ok(coletivos.body.sugestoesComplementares.some((s) => s.termoBusca === 'argamassa'));
     console.log('OK: Coletivos (500, 2.5), aviso m²->cx e sugestões complementares validados.');
 
-    console.log('\n=== TESTE 7: Memória por loja ("Apelidos do Balcão") + rota de mídia ===');
+    console.log('\n=== TESTE 7: Memória por loja ("Apelidos do Balcão") ===');
     const aprend = await requisitar(server, 'POST', '/aprender-sinonimo', {
       termoBuscado: 'cuba 100',
       produtoId: 'MAT-011',
@@ -139,13 +139,7 @@ async function executarTestes() {
 
     const limpaMem = await requisitar(server, 'DELETE', '/memoria-sinonimos');
     assert.strictEqual(limpaMem.status, 200);
-
-    const midiaSemKey = await requisitar(server, 'POST', '/interpretar-midia', {
-      tipo: 'imagem',
-      mimeType: 'image/png',
-      base64: 'AA=='
-    });
-    assert.strictEqual(midiaSemKey.status, 400);
+    console.log('OK: Memória por loja validada.');
 
     console.log('\n=== TESTE 8: "um saco de argamassa" + sugestões sem falso positivo + 404 em JSON ===');
     const arg = await requisitar(server, 'POST', '/gerar-orcamento', {

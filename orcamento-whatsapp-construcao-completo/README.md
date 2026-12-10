@@ -23,10 +23,11 @@ Você só precisa levar para o computador da loja a pasta **`extensao`** (ou ext
 - Abra o WhatsApp Web no Chrome e clique no ícone do **ObraZap**.
 - Ele abre o painel lateral e já entra em **`● Demo Offline (Pronto sem Node.js)`** com 24 produtos de exemplo para demonstração, leitura de coletivos (`meio milheiro`, `dúzia`), sugestões de venda casada e aprendizado de preferências no balcão.
 
-### Recursos Avançados de IA (com `AI_API_KEY` no backend):
-- **Modo Híbrido Econômico (`AI_MODE=hybrid`):** pedidos diretos são processados localmente em milissegundos sem gastar tokens de IA; frases longas/complexas ou itens não encontrados acionam a IA automaticamente.
-- **Foto de lista manuscrita e Áudio do WhatsApp:** clique em `📷 Foto / 🎤 Áudio` na extensão para transcrever áudios ou ler listas escritas à mão.
+### Recursos Inteligentes (sem precisar de chave de IA paga):
+- **Modo Híbrido (`AI_MODE=hybrid`):** pedidos normais e erros comuns são processados localmente em milissegundos com custo zero; se quiser, você pode opcionalmente configurar uma `AI_API_KEY` (OpenAI ou Gemini) no servidor apenas para frases muito longas.
+- **Captura direta no WhatsApp Web:** clique em **Capturar WhatsApp** para puxar a última mensagem recebida ou o texto selecionado na conversa aberta.
 - **Memória por Loja:** sempre que o vendedor escolhe uma marca ou variação, a loja aprende e prioriza aquela escolha nos próximos orçamentos.
+- **Edição rápida e Histórico:** edite quantidade e preço unitário direto na tabela e reabra qualquer um dos últimos 20 orçamentos salvos.
 
 ---
 

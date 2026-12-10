@@ -45,8 +45,6 @@ const el = {
   btnLimparMemoria: document.getElementById('btnLimparMemoria'),
   btnFecharConfig: document.getElementById('btnFecharConfig'),
   btnCapturarWhatsApp: document.getElementById('btnCapturarWhatsApp'),
-  btnEnviarMidia: document.getElementById('btnEnviarMidia'),
-  inputMidiaArquivo: document.getElementById('inputMidiaArquivo'),
   btnPreencherExemplo: document.getElementById('btnPreencherExemplo'),
   textoPedido: document.getElementById('textoPedido'),
   btnGerar: document.getElementById('btnGerar'),
@@ -90,7 +88,6 @@ const el = {
 
 const btnHtmlOriginal = {
   gerar: el.btnGerar.innerHTML,
-  midia: el.btnEnviarMidia.innerHTML,
   capturar: el.btnCapturarWhatsApp.innerHTML
 };
 
@@ -1043,97 +1040,6 @@ async function abrirImpressora() {
   }
 }
 
-function lerArquivoComoBase64(arquivo) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = String(reader.result || '');
-      const idx = res.indexOf(',');
-      resolve(idx >= 0 ? res.slice(idx + 1) : res);
-    };
-    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo selecionado.'));
-    reader.readAsDataURL(arquivo);
-  });
-}
-
-async function processarArquivoMidia(arquivo) {
-  if (!arquivo) return;
-  mostrarErro('');
-
-  if (configAtual.modoOperacao === 'offline') {
-    mostrarErro('Leitura de foto e áudio exige o servidor backend conectado com AI_API_KEY (OpenAI ou Gemini).');
-    return;
-  }
-
-  if (arquivo.size > 9 * 1024 * 1024) {
-    mostrarErro('Arquivo muito grande (máximo 9 MB).');
-    return;
-  }
-
-  const ehAudio = arquivo.type.startsWith('audio/') || /\.(ogg|mp3|wav|m4a)$/i.test(arquivo.name);
-  const tipo = ehAudio ? 'audio' : 'imagem';
-  const mimeType = arquivo.type || (ehAudio ? 'audio/ogg' : 'image/jpeg');
-
-  el.btnEnviarMidia.disabled = true;
-  el.btnEnviarMidia.textContent = ehAudio ? 'Transcrevendo...' : 'Lendo foto...';
-
-  try {
-    // Verifica se o backend atualizado está acessível e se possui AI_API_KEY antes de enviar arquivo pesado
-    try {
-      const checkResp = await fetch(`${configAtual.backendUrl}/health`, {
-        method: 'GET',
-        headers: obterHeadersBackend(),
-        signal: AbortSignal.timeout(3000)
-      });
-      const checkData = await lerJsonSeguro(checkResp);
-      if (checkResp.ok && checkData.midiaDisponivel === false) {
-        if (!checkData.aiKeyConfigurada) {
-          throw new Error('A variável AI_API_KEY está vazia no servidor (Render / backend/.env). Preencha a chave da OpenAI ou Gemini.');
-        }
-        if (checkData.aiProvider === 'local') {
-          throw new Error('AI_PROVIDER está definido como "local" no servidor. Troque para "openai" ou "gemini" no Render e salve.');
-        }
-        throw new Error('Falta configurar AI_API_KEY e AI_PROVIDER (openai ou gemini) no servidor para ler áudio ou foto.');
-      }
-    } catch (erroCheck) {
-      if (erroCheck.name === 'TypeError' || erroCheck.name === 'TimeoutError' || erroCheck.message.includes('Failed to fetch')) {
-        throw new Error(`Servidor offline em ${configAtual.backendUrl}. Para ler áudio/foto, inicie o backend Node.js com AI_API_KEY configurada.`);
-      }
-      throw erroCheck;
-    }
-
-    const base64 = await lerArquivoComoBase64(arquivo);
-    const resp = await fetch(`${configAtual.backendUrl}/interpretar-midia`, {
-      method: 'POST',
-      headers: obterHeadersBackend(),
-      body: JSON.stringify({
-        tipo,
-        mimeType,
-        base64,
-        nomeArquivo: arquivo.name
-      }),
-      signal: AbortSignal.timeout(25000)
-    });
-    const data = await lerJsonSeguro(resp);
-    if (!resp.ok) {
-      throw new Error(data.erro || 'Não foi possível ler o arquivo.');
-    }
-    if (!data.textoExtraido) {
-      throw new Error('Nenhum item identificado no arquivo.');
-    }
-
-    el.textoPedido.value = data.textoExtraido;
-    mostrarToast(ehAudio ? 'Áudio transcrito!' : 'Lista extraída da foto!');
-    await gerarOrcamento();
-  } catch (erro) {
-    mostrarErro(erro.message);
-  } finally {
-    el.btnEnviarMidia.disabled = false;
-    el.btnEnviarMidia.innerHTML = btnHtmlOriginal.midia;
-    el.inputMidiaArquivo.value = '';
-  }
-}
-
 function carregarHistorico() {
   return new Promise((resolve) => {
     if (!chrome?.storage?.local) {
@@ -1399,15 +1305,6 @@ function registrarEventos() {
       }
     }
     mostrarToast('Memória de preferências apagada!');
-  });
-
-  el.btnEnviarMidia.addEventListener('click', () => {
-    el.inputMidiaArquivo.click();
-  });
-
-  el.inputMidiaArquivo.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (file) processarArquivoMidia(file);
   });
 
   el.btnPreencherExemplo.addEventListener('click', () => {
