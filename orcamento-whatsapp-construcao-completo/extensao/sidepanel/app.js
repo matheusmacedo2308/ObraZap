@@ -23,6 +23,7 @@ let orcamentoIdAtual = null;
 const el = {
   statusConexao: document.getElementById('statusConexao'),
   btnToggleHistorico: document.getElementById('btnToggleHistorico'),
+  badgeHistoricoCount: document.getElementById('badgeHistoricoCount'),
   painelHistorico: document.getElementById('painelHistorico'),
   btnLimparHistorico: document.getElementById('btnLimparHistorico'),
   btnFecharHistorico: document.getElementById('btnFecharHistorico'),
@@ -54,6 +55,7 @@ const el = {
   textoEmissao: document.getElementById('textoEmissao'),
   badgeModo: document.getElementById('badgeModo'),
   alertaGeral: document.getElementById('alertaGeral'),
+  resumoEntregaTag: document.getElementById('resumoEntregaTag'),
   inputNomeCliente: document.getElementById('inputNomeCliente'),
   inputValorFrete: document.getElementById('inputValorFrete'),
   selectTipoEntrega: document.getElementById('selectTipoEntrega'),
@@ -61,6 +63,7 @@ const el = {
   tabelaItens: document.getElementById('tabelaItens'),
   boxSugestoes: document.getElementById('boxSugestoes'),
   listaSugestoes: document.getElementById('listaSugestoes'),
+  payPills: document.getElementById('payPills'),
   selectFormaPagamento: document.getElementById('selectFormaPagamento'),
   grupoDescontoPercentual: document.getElementById('grupoDescontoPercentual'),
   labelPercentualAjuste: document.getElementById('labelPercentualAjuste'),
@@ -75,6 +78,7 @@ const el = {
   valorAjustePagamento: document.getElementById('valorAjustePagamento'),
   textoParcelamentoResumo: document.getElementById('textoParcelamentoResumo'),
   valorTotalGeral: document.getElementById('valorTotalGeral'),
+  resumoImpressaoTag: document.getElementById('resumoImpressaoTag'),
   selectFormatoPapel: document.getElementById('selectFormatoPapel'),
   selectModoCor: document.getElementById('selectModoCor'),
   btnCopiarWhatsApp: document.getElementById('btnCopiarWhatsApp'),
@@ -82,6 +86,12 @@ const el = {
   btnImprimir: document.getElementById('btnImprimir'),
   btnLimpar: document.getElementById('btnLimpar'),
   toast: document.getElementById('toast')
+};
+
+const btnHtmlOriginal = {
+  gerar: el.btnGerar.innerHTML,
+  midia: el.btnEnviarMidia.innerHTML,
+  capturar: el.btnCapturarWhatsApp.innerHTML
 };
 
 function arredondar(valor) {
@@ -342,8 +352,35 @@ function popularOpcoesParcelas() {
   el.selectParcelas.value = String(Math.min(parcelaAtual, maxP));
 }
 
+function sincronizarPayPills(forma) {
+  if (!el.payPills) return;
+  const botoes = el.payPills.querySelectorAll('.pay-pill');
+  botoes.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.forma === forma);
+  });
+}
+
+function atualizarTagsResumoAcordeoes() {
+  if (el.resumoEntregaTag) {
+    const cli = el.inputNomeCliente.value.trim();
+    const frete = obterFreteAtual();
+    const ent = el.selectTipoEntrega.value;
+    const partes = [];
+    if (cli) partes.push(cli.slice(0, 14));
+    if (frete > 0) partes.push(`Frete ${formatarBRL(frete)}`);
+    if (ent && partes.length < 2) partes.push(ent);
+    el.resumoEntregaTag.textContent = partes.length > 0 ? partes.join(' • ') : 'Opcional';
+  }
+  if (el.resumoImpressaoTag) {
+    const fmt = el.selectFormatoPapel.value || 'A4';
+    const cor = el.selectModoCor.value === 'bw' ? 'P&B' : 'Colorido';
+    el.resumoImpressaoTag.textContent = `${fmt} • ${cor}`;
+  }
+}
+
 function aplicarPadraoDaFormaSelecionada() {
   const forma = el.selectFormaPagamento.value;
+  sincronizarPayPills(forma);
 
   if (forma === 'padrao') {
     el.grupoDescontoPercentual.classList.add('oculto');
@@ -819,11 +856,12 @@ async function gerarOrcamento() {
     }
 
     try {
+      const timeoutMs = configAtual.modoOperacao === 'servidor' ? 30000 : 15000;
       const resp = await fetch(`${configAtual.backendUrl}/gerar-orcamento`, {
         method: 'POST',
         headers: obterHeadersBackend(),
         body: JSON.stringify({ texto }),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(timeoutMs)
       });
 
       const data = await lerJsonSeguro(resp);
@@ -861,7 +899,7 @@ async function gerarOrcamento() {
     mostrarErro(erro.message);
   } finally {
     el.btnGerar.disabled = false;
-    el.btnGerar.textContent = 'Gerar Orçamento';
+    el.btnGerar.innerHTML = btnHtmlOriginal.gerar;
   }
 }
 
@@ -1091,7 +1129,7 @@ async function processarArquivoMidia(arquivo) {
     mostrarErro(erro.message);
   } finally {
     el.btnEnviarMidia.disabled = false;
-    el.btnEnviarMidia.textContent = '📷 Foto / 🎤 Áudio';
+    el.btnEnviarMidia.innerHTML = btnHtmlOriginal.midia;
     el.inputMidiaArquivo.value = '';
   }
 }
@@ -1130,7 +1168,18 @@ function salvarNoHistorico() {
   renderizarHistorico();
 }
 
+function atualizarBadgeHistorico() {
+  if (!el.badgeHistoricoCount) return;
+  if (historicoOrcamentos.length > 0) {
+    el.badgeHistoricoCount.textContent = String(historicoOrcamentos.length);
+    el.badgeHistoricoCount.classList.remove('oculto');
+  } else {
+    el.badgeHistoricoCount.classList.add('oculto');
+  }
+}
+
 function renderizarHistorico() {
+  atualizarBadgeHistorico();
   if (!el.listaHistorico) return;
   el.listaHistorico.innerHTML = '';
   if (historicoOrcamentos.length === 0) {
@@ -1183,6 +1232,7 @@ function reabrirDoHistorico(reg) {
   if (reg.parcelas) el.selectParcelas.value = reg.parcelas;
 
   const clone = JSON.parse(JSON.stringify(reg.dados));
+  atualizarTagsResumoAcordeoes();
   renderizarOrcamento(clone);
   el.painelHistorico.classList.add('oculto');
   mostrarToast('Orçamento reaberto do histórico!');
@@ -1252,7 +1302,7 @@ async function capturarDoWhatsApp() {
     mostrarErro(erro.message);
   } finally {
     el.btnCapturarWhatsApp.disabled = false;
-    el.btnCapturarWhatsApp.textContent = '📲 Capturar';
+    el.btnCapturarWhatsApp.innerHTML = btnHtmlOriginal.capturar;
   }
 }
 
@@ -1268,11 +1318,13 @@ function limparTudo() {
   el.listaSugestoes.innerHTML = '';
   el.secaoResultado.classList.add('oculto');
   el.tabelaItens.innerHTML = '';
+  atualizarTagsResumoAcordeoes();
   mostrarErro('');
   el.textoPedido.focus();
 }
 
 function salvarPreferenciaImpressao() {
+  atualizarTagsResumoAcordeoes();
   if (!chrome?.storage?.local) return;
   chrome.storage.local.set({
     formatoPapel: el.selectFormatoPapel.value,
@@ -1372,16 +1424,30 @@ function registrarEventos() {
     }
   });
 
+  el.inputNomeCliente.addEventListener('input', atualizarTagsResumoAcordeoes);
   el.inputNomeCliente.addEventListener('change', salvarNoHistorico);
-  el.selectTipoEntrega.addEventListener('change', salvarNoHistorico);
+  el.selectTipoEntrega.addEventListener('change', () => {
+    atualizarTagsResumoAcordeoes();
+    salvarNoHistorico();
+  });
   el.inputObservacao.addEventListener('change', salvarNoHistorico);
   el.inputValorFrete.addEventListener('input', () => {
     if (el.selectFormaPagamento.value === 'credito') {
       popularOpcoesParcelas();
     }
+    atualizarTagsResumoAcordeoes();
     atualizarResumoPagamento();
   });
   el.inputValorFrete.addEventListener('change', salvarNoHistorico);
+
+  if (el.payPills) {
+    el.payPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pay-pill');
+      if (!btn || !btn.dataset.forma) return;
+      el.selectFormaPagamento.value = btn.dataset.forma;
+      aplicarPadraoDaFormaSelecionada();
+    });
+  }
 
   el.selectFormaPagamento.addEventListener('change', aplicarPadraoDaFormaSelecionada);
   el.selectParcelas.addEventListener('change', () => {
@@ -1408,6 +1474,8 @@ async function iniciar() {
   if (configAtual.modoCor) el.selectModoCor.value = configAtual.modoCor;
 
   registrarEventos();
+  atualizarBadgeHistorico();
+  atualizarTagsResumoAcordeoes();
   aplicarPadraoDaFormaSelecionada();
   verificarServidor();
 }

@@ -8,6 +8,7 @@
 </head>
 <body>
   <div class="app-container">
+    <!-- Cabeçalho Principal -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
@@ -21,20 +22,22 @@
         <div>
           <div class="brand-title-row">
             <h1>ObraZap</h1>
-            <span class="brand-tag">Orçamentos</span>
+            <span class="brand-tag">PRO</span>
           </div>
           <p id="statusConexao" class="status-pill status-verificando">Conectando...</p>
         </div>
       </div>
+
       <div class="topbar-actions">
-        <button id="btnToggleHistorico" class="icon-btn" title="Histórico dos últimos 20 orçamentos" aria-label="Histórico">
+        <button id="btnToggleHistorico" class="icon-btn" title="Últimos 20 orçamentos" aria-label="Histórico">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
+          <span id="badgeHistoricoCount" class="icon-count oculto">0</span>
         </button>
         <button id="btnToggleConfig" class="icon-btn" title="Configurações da loja e licença" aria-label="Configurações">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
@@ -42,39 +45,42 @@
       </div>
     </header>
 
-    <section id="painelHistorico" class="card history-panel oculto">
-      <div class="label-row">
+    <!-- Painel de Histórico -->
+    <section id="painelHistorico" class="card drawer-card oculto">
+      <div class="drawer-header">
         <h2>Últimos Orçamentos</h2>
-        <div class="label-actions">
-          <button id="btnLimparHistorico" type="button" class="link-btn">Limpar tudo</button>
+        <div class="drawer-actions">
+          <button id="btnLimparHistorico" type="button" class="link-btn danger-link">Limpar</button>
           <button id="btnFecharHistorico" type="button" class="link-btn">Fechar</button>
         </div>
       </div>
       <div id="listaHistorico" class="history-list"></div>
     </section>
 
-    <section id="painelConfig" class="card config-panel oculto">
-      <div class="card-title-row">
-        <h2>Configurações da Empresa</h2>
+    <!-- Painel de Configurações -->
+    <section id="painelConfig" class="card drawer-card oculto">
+      <div class="drawer-header">
+        <h2>Configurações da Loja</h2>
+        <button id="btnFecharConfig" type="button" class="link-btn">Fechar</button>
       </div>
 
       <label class="field-label" for="selectModoOperacao">Modo de Operação</label>
       <select id="selectModoOperacao">
         <option value="auto">Automático (Servidor da loja ou Demo Offline)</option>
         <option value="servidor">Somente Servidor da Loja (Nuvem / Local)</option>
-        <option value="offline">Demonstração Offline (Sem Node.js)</option>
+        <option value="offline">Demonstração Offline (Sem servidor)</option>
       </select>
 
       <label class="field-label" for="inputNomeLoja">Nome da Loja (WhatsApp e PDF)</label>
       <input id="inputNomeLoja" type="text" placeholder="Ex: Casa & Obra Materiais" />
 
-      <label class="field-label" for="inputBackendUrl">URL do Servidor Backend (Nuvem ou Local)</label>
-      <input id="inputBackendUrl" type="url" placeholder="https://sua-api.onrender.com ou http://localhost:3001" />
+      <label class="field-label" for="inputBackendUrl">URL do Servidor Backend</label>
+      <input id="inputBackendUrl" type="url" placeholder="https://obrazap.onrender.com" />
 
       <label class="field-label" for="inputTokenLoja">Chave de Licença da Loja (Token)</label>
-      <input id="inputTokenLoja" type="password" placeholder="Opcional em modo teste local; obrigatório em produção" />
+      <input id="inputTokenLoja" type="password" placeholder="Token cadastrado no servidor" />
 
-      <div class="config-divider">Regras Padrão de Desconto e Parcelamento</div>
+      <div class="config-divider">Regras de Desconto &amp; Parcelamento</div>
 
       <div class="config-grid-2">
         <div>
@@ -86,7 +92,7 @@
           <input id="inputDescDinheiro" type="number" min="0" max="100" step="0.5" placeholder="5" />
         </div>
         <div>
-          <label class="mini-label" for="inputDescDebito">Desc. Cartão Débito (%)</label>
+          <label class="mini-label" for="inputDescDebito">Desc. Débito (%)</label>
           <input id="inputDescDebito" type="number" min="0" max="100" step="0.5" placeholder="0" />
         </div>
         <div>
@@ -94,7 +100,7 @@
           <input id="inputDescCreditoAvista" type="number" min="0" max="100" step="0.5" placeholder="0" />
         </div>
         <div>
-          <label class="mini-label" for="inputMaxParcelas">Máx. Parcelas Cartão</label>
+          <label class="mini-label" for="inputMaxParcelas">Máx. Parcelas</label>
           <input id="inputMaxParcelas" type="number" min="1" max="24" step="1" placeholder="10" />
         </div>
         <div>
@@ -107,44 +113,55 @@
       <input id="inputJurosParcelado" type="number" min="0" max="100" step="0.5" placeholder="0" />
 
       <p class="hint">
-        A chave da API do SaaS/ERP fica protegida exclusivamente no servidor backend. Na extensão vai apenas o Token de Licença da loja.
+        As chaves da API do SaaS e da IA ficam protegidas apenas no servidor.
       </p>
 
       <div class="config-actions">
-        <button id="btnSalvarConfig" class="btn btn-primary btn-sm">Salvar Configurações</button>
-        <button id="btnLimparMemoria" class="btn btn-outline btn-sm" title="Apagar preferências aprendidas desta loja">Limpar Memória IA</button>
-        <button id="btnFecharConfig" class="btn btn-outline btn-sm">Fechar</button>
+        <button id="btnSalvarConfig" class="btn btn-primary btn-sm">Salvar</button>
+        <button id="btnLimparMemoria" class="btn btn-outline btn-sm" title="Apagar preferências aprendidas">Limpar Memória IA</button>
       </div>
     </section>
 
+    <!-- Entrada do Pedido -->
     <section class="card input-card">
-      <div class="label-row">
-        <label class="field-label" for="textoPedido">Pedido do WhatsApp:</label>
-        <div class="label-actions">
-          <button id="btnCapturarWhatsApp" type="button" class="link-btn" title="Capturar última mensagem ou texto selecionado no WhatsApp Web">📲 Capturar</button>
-          <button id="btnEnviarMidia" type="button" class="link-btn" title="Ler foto de lista escrita à mão ou áudio do WhatsApp">📷 Foto / 🎤 Áudio</button>
-          <button id="btnPreencherExemplo" type="button" class="link-btn">Exemplo</button>
-        </div>
+      <div class="input-header-row">
+        <label class="field-label" for="textoPedido">Pedido do Cliente</label>
+        <span class="shortcut-hint">Ctrl + Enter</span>
       </div>
-      <input id="inputMidiaArquivo" type="file" accept="image/*,audio/*,.ogg,.mp3,.wav,.m4a" class="oculto" />
-      <textarea
-        id="textoPedido"
-        rows="4"
-        placeholder="Ex: 200 blocos, 20 sacos de cimento, 5 barras de ferro 10mm e 2 joelho 1/2 com rosca"
-      ></textarea>
-      <div class="input-footer">
-        <span class="shortcut-hint">Atalho: Ctrl + Enter</span>
-        <button id="btnGerar" class="btn btn-primary">
-          Gerar Orçamento
+
+      <div class="quick-tools-bar">
+        <button id="btnCapturarWhatsApp" type="button" class="tool-pill tool-pill-green" title="Capturar última mensagem ou texto selecionado no WhatsApp Web">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Capturar WhatsApp
+        </button>
+        <button id="btnEnviarMidia" type="button" class="tool-pill" title="Ler foto de lista escrita à mão ou áudio do WhatsApp">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          Foto / Áudio
+        </button>
+        <button id="btnPreencherExemplo" type="button" class="tool-pill tool-pill-ghost">
+          Exemplo
         </button>
       </div>
+      <input id="inputMidiaArquivo" type="file" accept="image/*,audio/*,.ogg,.mp3,.wav,.m4a" class="oculto" />
+
+      <textarea
+        id="textoPedido"
+        rows="3"
+        placeholder="Cole o pedido aqui: ex. 200 blocos, 20 sacos de cimento e 2 joelho 1/2 com rosca..."
+      ></textarea>
+
+      <button id="btnGerar" class="btn btn-primary btn-generate">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Gerar Orçamento
+      </button>
       <p id="erroMensagem" class="error-box oculto" role="alert"></p>
     </section>
 
+    <!-- Resultado do Orçamento -->
     <section id="secaoResultado" class="card result-card oculto">
       <div class="quote-header">
         <div>
-          <h2>Orçamento Gerado</h2>
+          <h2>Resumo do Orçamento</h2>
           <p id="textoEmissao" class="emission-date"></p>
         </div>
         <span id="badgeModo" class="mode-tag"></span>
@@ -152,31 +169,7 @@
 
       <div id="alertaGeral" class="warning-banner oculto"></div>
 
-      <div class="client-freight-grid">
-        <div>
-          <label class="mini-label" for="inputNomeCliente">Cliente / Obra (opcional)</label>
-          <input id="inputNomeCliente" type="text" placeholder="Ex: João - Obra Centro" />
-        </div>
-        <div>
-          <label class="mini-label" for="inputValorFrete">Frete / Entrega (R$)</label>
-          <input id="inputValorFrete" type="number" min="0" step="1" value="0" placeholder="0,00" />
-        </div>
-        <div>
-          <label class="mini-label" for="selectTipoEntrega">Tipo de Entrega</label>
-          <select id="selectTipoEntrega">
-            <option value="">Não informado</option>
-            <option value="Retirar na loja">Retirar na loja</option>
-            <option value="Entrega em até 24h">Entrega em até 24h</option>
-            <option value="Entrega hoje">Entrega hoje</option>
-            <option value="Entrega a combinar">Entrega a combinar</option>
-          </select>
-        </div>
-        <div>
-          <label class="mini-label" for="inputObservacao">Observação (opcional)</label>
-          <input id="inputObservacao" type="text" placeholder="Ex: Descarregar na garagem" />
-        </div>
-      </div>
-
+      <!-- Tabela primeiro para visualização instantânea -->
       <div class="table-wrapper">
         <table class="quote-table">
           <thead>
@@ -192,35 +185,78 @@
         </table>
       </div>
 
+      <!-- Venda Casada -->
       <div id="boxSugestoes" class="upsell-box oculto">
-        <div class="upsell-title">💡 Sugestões de venda casada (1 clique para incluir):</div>
+        <div class="upsell-title">💡 Sugestão para oferecer junto:</div>
         <div id="listaSugestoes" class="upsell-list"></div>
       </div>
 
-      <div class="payment-box">
-        <div class="payment-box-title">Forma de Pagamento &amp; Desconto</div>
-        <div class="payment-controls-grid">
-          <div class="col-span-2">
-            <label class="mini-label" for="selectFormaPagamento">Forma de Pagamento</label>
-            <select id="selectFormaPagamento">
-              <option value="padrao">Preço de Tabela (Sem desconto/juros)</option>
-              <option value="pix">PIX</option>
-              <option value="dinheiro">Dinheiro</option>
-              <option value="debito">Cartão de Débito</option>
-              <option value="credito">Cartão de Crédito (1x ou Parcelado)</option>
-            </select>
+      <!-- Seção 1 (Acordeão): Cliente, Frete e Entrega -->
+      <details id="detalhesEntrega" class="accordion-box">
+        <summary class="accordion-summary">
+          <span>👤 Cliente, Frete &amp; Entrega</span>
+          <span id="resumoEntregaTag" class="accordion-tag">Opcional</span>
+        </summary>
+        <div class="accordion-body">
+          <div class="client-freight-grid">
+            <div>
+              <label class="mini-label" for="inputNomeCliente">Cliente / Obra</label>
+              <input id="inputNomeCliente" type="text" placeholder="Ex: João - Obra Centro" />
+            </div>
+            <div>
+              <label class="mini-label" for="inputValorFrete">Frete (R$)</label>
+              <input id="inputValorFrete" type="number" min="0" step="1" value="0" placeholder="0,00" />
+            </div>
+            <div>
+              <label class="mini-label" for="selectTipoEntrega">Tipo de Entrega</label>
+              <select id="selectTipoEntrega">
+                <option value="">Não informado</option>
+                <option value="Retirar na loja">Retirar na loja</option>
+                <option value="Entrega em até 24h">Entrega em até 24h</option>
+                <option value="Entrega hoje">Entrega hoje</option>
+                <option value="Entrega a combinar">Entrega a combinar</option>
+              </select>
+            </div>
+            <div>
+              <label class="mini-label" for="inputObservacao">Observação</label>
+              <input id="inputObservacao" type="text" placeholder="Ex: Descarregar na garagem" />
+            </div>
           </div>
+        </div>
+      </details>
+
+      <!-- Seção 2: Forma de Pagamento (Pílulas Rápidas) -->
+      <div class="payment-box">
+        <div class="payment-box-title">💳 Pagamento &amp; Condições</div>
+        <div class="pay-pills" id="payPills">
+          <button type="button" class="pay-pill active" data-forma="padrao">Tabela</button>
+          <button type="button" class="pay-pill" data-forma="pix">PIX</button>
+          <button type="button" class="pay-pill" data-forma="dinheiro">Dinheiro</button>
+          <button type="button" class="pay-pill" data-forma="debito">Débito</button>
+          <button type="button" class="pay-pill" data-forma="credito">Crédito</button>
+        </div>
+
+        <select id="selectFormaPagamento" class="oculto" aria-hidden="true">
+          <option value="padrao">Preço de Tabela</option>
+          <option value="pix">PIX</option>
+          <option value="dinheiro">Dinheiro</option>
+          <option value="debito">Cartão de Débito</option>
+          <option value="credito">Cartão de Crédito</option>
+        </select>
+
+        <div class="payment-extra-grid">
           <div id="grupoDescontoPercentual" class="oculto">
             <label class="mini-label" id="labelPercentualAjuste" for="inputPercentualAjuste">Desconto (%)</label>
             <input id="inputPercentualAjuste" type="number" min="0" max="100" step="0.5" value="0" />
           </div>
           <div id="grupoParcelas" class="oculto">
-            <label class="mini-label" for="selectParcelas">Parcelamento</label>
+            <label class="mini-label" for="selectParcelas">Parcelas</label>
             <select id="selectParcelas"></select>
           </div>
         </div>
       </div>
 
+      <!-- Cartão de Totais -->
       <div class="totals-card">
         <div class="subtotal-line" id="linhaSubtotalProdutos">
           <span>Subtotal dos Itens</span>
@@ -243,45 +279,51 @@
         </div>
       </div>
 
-      <div class="print-options-box">
-        <div class="print-options-header">
-          <span>Opções de PDF &amp; Impressora</span>
-        </div>
-        <div class="print-controls-grid">
-          <div>
-            <label class="mini-label" for="selectFormatoPapel">Tamanho do Papel</label>
-            <select id="selectFormatoPapel">
-              <option value="A4">A4 (210 × 297 mm)</option>
-              <option value="A5">A5 (Meia folha)</option>
-              <option value="A3">A3 (Folha grande)</option>
-              <option value="A2">A2 (Formato planta)</option>
-              <option value="80mm">Bobina Térmica 80mm</option>
-            </select>
+      <!-- Seção 3 (Acordeão): Opções de PDF & Impressora -->
+      <details class="accordion-box">
+        <summary class="accordion-summary">
+          <span>🖨️ Papel &amp; Cor (PDF / Impressora)</span>
+          <span id="resumoImpressaoTag" class="accordion-tag">A4 • Colorido</span>
+        </summary>
+        <div class="accordion-body">
+          <div class="print-controls-grid">
+            <div>
+              <label class="mini-label" for="selectFormatoPapel">Tamanho do Papel</label>
+              <select id="selectFormatoPapel">
+                <option value="A4">A4 (210 × 297 mm)</option>
+                <option value="A5">A5 (Meia folha)</option>
+                <option value="A3">A3 (Folha grande)</option>
+                <option value="A2">A2 (Formato planta)</option>
+                <option value="80mm">Bobina Térmica 80mm</option>
+              </select>
+            </div>
+            <div>
+              <label class="mini-label" for="selectModoCor">Cor da Impressão</label>
+              <select id="selectModoCor">
+                <option value="color">Colorido</option>
+                <option value="bw">Preto e Branco (P&amp;B)</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label class="mini-label" for="selectModoCor">Cor da Impressão</label>
-            <select id="selectModoCor">
-              <option value="color">Colorido</option>
-              <option value="bw">Preto e Branco (P&amp;B)</option>
-            </select>
-          </div>
         </div>
-      </div>
+      </details>
 
+      <!-- Ações Principais -->
       <div class="actions-grid">
         <button id="btnCopiarWhatsApp" class="btn btn-whatsapp">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           Copiar para WhatsApp
         </button>
         <button id="btnBaixarPdf" class="btn btn-secondary">
           Baixar PDF
         </button>
         <button id="btnImprimir" class="btn btn-accent-outline">
-          Imprimir / Impressora
-        </button>
-        <button id="btnLimpar" class="btn btn-outline btn-full">
-          Limpar e Novo Pedido
+          Imprimir
         </button>
       </div>
+      <button id="btnLimpar" class="btn-clean-link">
+        Limpar e iniciar novo orçamento
+      </button>
     </section>
 
     <div id="toast" class="toast oculto" role="status" aria-live="polite"></div>
