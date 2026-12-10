@@ -1049,7 +1049,13 @@ async function processarArquivoMidia(arquivo) {
       });
       const checkData = await lerJsonSeguro(checkResp);
       if (checkResp.ok && checkData.midiaDisponivel === false) {
-        throw new Error('Servidor conectado, mas falta configurar AI_API_KEY (OpenAI ou Gemini) no arquivo backend/.env para ler áudio ou foto.');
+        if (!checkData.aiKeyConfigurada) {
+          throw new Error('A variável AI_API_KEY está vazia no servidor (Render / backend/.env). Preencha a chave da OpenAI ou Gemini.');
+        }
+        if (checkData.aiProvider === 'local') {
+          throw new Error('AI_PROVIDER está definido como "local" no servidor. Troque para "openai" ou "gemini" no Render e salve.');
+        }
+        throw new Error('Falta configurar AI_API_KEY e AI_PROVIDER (openai ou gemini) no servidor para ler áudio ou foto.');
       }
     } catch (erroCheck) {
       if (erroCheck.name === 'TypeError' || erroCheck.name === 'TimeoutError' || erroCheck.message.includes('Failed to fetch')) {
@@ -1184,8 +1190,8 @@ function reabrirDoHistorico(reg) {
 
 async function capturarDoWhatsApp() {
   mostrarErro('');
-  if (!chrome?.tabs?.query || !chrome?.scripting?.executeScript) {
-    mostrarErro('Captura automática disponível apenas na extensão instalada no Chrome.');
+  if (!chrome?.runtime?.id) {
+    mostrarErro('Abra pelo ícone da extensão no Chrome (não abra o arquivo index.html direto).');
     return;
   }
 
@@ -1193,34 +1199,48 @@ async function capturarDoWhatsApp() {
   el.btnCapturarWhatsApp.textContent = 'Capturando...';
 
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id || !tab.url || !tab.url.includes('web.whatsapp.com')) {
-      throw new Error('Abra uma conversa no WhatsApp Web (web.whatsapp.com) para capturar a mensagem.');
+    let textoCapturado = '';
+
+    if (chrome?.tabs?.query && chrome?.scripting?.executeScript) {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id || !tab.url || !tab.url.includes('web.whatsapp.com')) {
+        throw new Error('Abra uma conversa no WhatsApp Web (web.whatsapp.com) para capturar a mensagem.');
+      }
+
+      const resultados = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const selecao = window.getSelection ? window.getSelection().toString().trim() : '';
+          if (selecao) return selecao;
+
+          const main = document.querySelector('#main');
+          if (!main) return '';
+
+          const recebidas = Array.from(main.querySelectorAll('div.message-in span.selectable-text'));
+          const candidatas = recebidas.length > 0
+            ? recebidas
+            : Array.from(main.querySelectorAll('span.selectable-text'));
+
+          for (let i = candidatas.length - 1; i >= 0; i -= 1) {
+            const txt = (candidatas[i].innerText || candidatas[i].textContent || '').trim();
+            if (txt) return txt;
+          }
+          return '';
+        }
+      });
+      textoCapturado = resultados?.[0]?.result || '';
+    } else if (chrome?.runtime?.sendMessage) {
+      const respBg = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({ tipo: 'CAPTURAR_WHATSAPP' }, resolve);
+      });
+      if (!respBg?.ok) {
+        throw new Error(respBg?.erro || 'Clique em Atualizar (↻) em chrome://extensions/ para ativar a captura.');
+      }
+      textoCapturado = respBg.texto || '';
+    } else {
+      throw new Error('Clique em Atualizar (↻) na extensão em chrome://extensions/ para ativar a captura do WhatsApp.');
     }
 
-    const resultados = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => {
-        const selecao = window.getSelection ? window.getSelection().toString().trim() : '';
-        if (selecao) return selecao;
-
-        const main = document.querySelector('#main');
-        if (!main) return '';
-
-        const recebidas = Array.from(main.querySelectorAll('div.message-in span.selectable-text'));
-        const candidatas = recebidas.length > 0
-          ? recebidas
-          : Array.from(main.querySelectorAll('span.selectable-text'));
-
-        for (let i = candidatas.length - 1; i >= 0; i -= 1) {
-          const txt = (candidatas[i].innerText || candidatas[i].textContent || '').trim();
-          if (txt) return txt;
-        }
-        return '';
-      }
-    });
-
-    const textoCapturado = resultados?.[0]?.result || '';
     if (!textoCapturado) {
       throw new Error('Nenhuma mensagem encontrada na conversa aberta. Selecione o texto no WhatsApp e clique novamente.');
     }

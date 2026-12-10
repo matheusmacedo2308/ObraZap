@@ -16,15 +16,19 @@ app.get('/health', autenticarLoja, (req, res) => {
   const useMock = loja?.useMock !== undefined
     ? Boolean(loja.useMock)
     : String(process.env.USE_MOCK || 'true').toLowerCase() === 'true';
-  const aiProvider = (process.env.AI_PROVIDER || 'local').toLowerCase();
-  const hasAiKey = Boolean((process.env.AI_API_KEY || '').trim()) && aiProvider !== 'local';
+  const aiProviderRaw = (process.env.AI_PROVIDER || 'local').trim().toLowerCase();
+  const aiProvider = aiProviderRaw.replace(/^["']|["']$/g, '');
+  const aiKeyLimpa = (process.env.AI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
+  const hasAiKey = Boolean(aiKeyLimpa) && aiProvider !== 'local';
 
   res.json({
     status: 'ok',
     modo: useMock ? 'mock' : 'saas',
     loja: loja?.nome || 'Loja Padrão',
     saas: useMock ? 'produtos-exemplo.json (dados mock)' : (loja?.saasTipo || 'generico'),
-    midiaDisponivel: hasAiKey
+    midiaDisponivel: hasAiKey,
+    aiProvider,
+    aiKeyConfigurada: Boolean(aiKeyLimpa)
   });
 });
 
