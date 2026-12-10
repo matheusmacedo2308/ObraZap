@@ -5,7 +5,9 @@
   "description": "Painel lateral para lojas de material de construção gerarem orçamentos rápidos no WhatsApp com preço, estoque e impressão.",
   "permissions": [
     "sidePanel",
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "http://localhost/*",

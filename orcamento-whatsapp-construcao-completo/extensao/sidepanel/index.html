@@ -26,13 +26,32 @@
           <p id="statusConexao" class="status-pill status-verificando">Conectando...</p>
         </div>
       </div>
-      <button id="btnToggleConfig" class="icon-btn" title="Configurações da loja e licença" aria-label="Configurações">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </svg>
-      </button>
+      <div class="topbar-actions">
+        <button id="btnToggleHistorico" class="icon-btn" title="Histórico dos últimos 20 orçamentos" aria-label="Histórico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+        </button>
+        <button id="btnToggleConfig" class="icon-btn" title="Configurações da loja e licença" aria-label="Configurações">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
     </header>
+
+    <section id="painelHistorico" class="card history-panel oculto">
+      <div class="label-row">
+        <h2>Últimos Orçamentos</h2>
+        <div class="label-actions">
+          <button id="btnLimparHistorico" type="button" class="link-btn">Limpar tudo</button>
+          <button id="btnFecharHistorico" type="button" class="link-btn">Fechar</button>
+        </div>
+      </div>
+      <div id="listaHistorico" class="history-list"></div>
+    </section>
 
     <section id="painelConfig" class="card config-panel oculto">
       <div class="card-title-row">
@@ -93,15 +112,21 @@
 
       <div class="config-actions">
         <button id="btnSalvarConfig" class="btn btn-primary btn-sm">Salvar Configurações</button>
+        <button id="btnLimparMemoria" class="btn btn-outline btn-sm" title="Apagar preferências aprendidas desta loja">Limpar Memória IA</button>
         <button id="btnFecharConfig" class="btn btn-outline btn-sm">Fechar</button>
       </div>
     </section>
 
     <section class="card input-card">
       <div class="label-row">
-        <label class="field-label" for="textoPedido">Pedido copiado do WhatsApp:</label>
-        <button id="btnPreencherExemplo" type="button" class="link-btn">Inserir exemplo</button>
+        <label class="field-label" for="textoPedido">Pedido do WhatsApp:</label>
+        <div class="label-actions">
+          <button id="btnCapturarWhatsApp" type="button" class="link-btn" title="Capturar última mensagem ou texto selecionado no WhatsApp Web">📲 Capturar</button>
+          <button id="btnEnviarMidia" type="button" class="link-btn" title="Ler foto de lista escrita à mão ou áudio do WhatsApp">📷 Foto / 🎤 Áudio</button>
+          <button id="btnPreencherExemplo" type="button" class="link-btn">Exemplo</button>
+        </div>
       </div>
+      <input id="inputMidiaArquivo" type="file" accept="image/*,audio/*,.ogg,.mp3,.wav,.m4a" class="oculto" />
       <textarea
         id="textoPedido"
         rows="4"
@@ -136,6 +161,20 @@
           <label class="mini-label" for="inputValorFrete">Frete / Entrega (R$)</label>
           <input id="inputValorFrete" type="number" min="0" step="1" value="0" placeholder="0,00" />
         </div>
+        <div>
+          <label class="mini-label" for="selectTipoEntrega">Tipo de Entrega</label>
+          <select id="selectTipoEntrega">
+            <option value="">Não informado</option>
+            <option value="Retirar na loja">Retirar na loja</option>
+            <option value="Entrega em até 24h">Entrega em até 24h</option>
+            <option value="Entrega hoje">Entrega hoje</option>
+            <option value="Entrega a combinar">Entrega a combinar</option>
+          </select>
+        </div>
+        <div>
+          <label class="mini-label" for="inputObservacao">Observação (opcional)</label>
+          <input id="inputObservacao" type="text" placeholder="Ex: Descarregar na garagem" />
+        </div>
       </div>
 
       <div class="table-wrapper">
@@ -151,6 +190,11 @@
           </thead>
           <tbody id="tabelaItens"></tbody>
         </table>
+      </div>
+
+      <div id="boxSugestoes" class="upsell-box oculto">
+        <div class="upsell-title">💡 Sugestões de venda casada (1 clique para incluir):</div>
+        <div id="listaSugestoes" class="upsell-list"></div>
       </div>
 
       <div class="payment-box">

@@ -180,7 +180,8 @@
     const W = FORMATOS_PAPEL['80mm'].width;
     const M = FORMATOS_PAPEL['80mm'].margin;
     const CW = W - M * 2;
-    const alturaEstimada = Math.max(260, 140 + orcamento.itens.length * 46);
+    const alturaExtra = (orcamento.nomeCliente ? 12 : 0) + (orcamento.tipoEntrega ? 12 : 0) + (orcamento.observacao ? 20 : 0);
+    const alturaEstimada = Math.max(260, 155 + alturaExtra + orcamento.itens.length * 46);
     const cmds = [];
     let y = alturaEstimada - 18;
 
@@ -190,6 +191,10 @@
     y -= 10;
     if (orcamento.nomeCliente) {
       desenharTexto(cmds, M, y, `Cliente: ${orcamento.nomeCliente}`.slice(0, 36), { bold: true, size: 7.5, color: paleta.textMain });
+      y -= 10;
+    }
+    if (orcamento.tipoEntrega) {
+      desenharTexto(cmds, M, y, `Entrega: ${orcamento.tipoEntrega}`.slice(0, 36), { size: 7.5, color: paleta.textMain });
       y -= 10;
     }
     desenharLinha(cmds, M, y, W - M, y, paleta.tableBorder);
@@ -250,6 +255,11 @@
         size: 10,
         color: paleta.totalText
       });
+    }
+
+    if (orcamento.observacao) {
+      y -= boxH + 12;
+      desenharTexto(cmds, M, y, `Obs: ${orcamento.observacao}`.slice(0, 42), { size: 7, color: paleta.textMain });
     }
 
     const bytes = montarDocumentoPdf([cmds], W, alturaEstimada);
@@ -475,6 +485,20 @@
         size: 13.5 * escala,
         color: paleta.totalText
       });
+    }
+
+    if (orcamento.tipoEntrega || orcamento.observacao) {
+      y -= boxTotalH + 14 * escala;
+      if (y < M + 20 * escala) {
+        paginas.push(cmds);
+        cmds = [];
+        y = H - M - 10;
+      }
+      const linhaRodape = [
+        orcamento.tipoEntrega ? `Entrega: ${orcamento.tipoEntrega}` : '',
+        orcamento.observacao ? `Obs.: ${orcamento.observacao}` : ''
+      ].filter(Boolean).join('  |  ');
+      desenharTexto(cmds, M + 4 * escala, y, linhaRodape, { size: 8.5 * escala, color: paleta.textMain });
     }
 
     paginas.push(cmds);

@@ -107,6 +107,61 @@ async function executarTestes() {
     assert.strictEqual(lojaValida.body.lojaNome, 'Loja A Materiais');
     console.log('OK: Multi-loja (401 sem/inválido, 403 suspensa, 200 ativa) validado.');
 
+    console.log('\n=== TESTE 6: Coletivos, números por extenso, conversão m²/cx e sugestões ===');
+    process.env.AUTH_REQUIRED = 'false';
+    delete process.env.LOJAS_CONFIG_JSON;
+
+    const coletivos = await requisitar(server, 'POST', '/gerar-orcamento', {
+      texto: 'meio milheiro de tijolo, dois sacos e meio de cimento maua e 20 m2 de porcelanato'
+    });
+    assert.strictEqual(coletivos.status, 200);
+    assert.strictEqual(coletivos.body.itens[0].quantidadePedida, 500);
+    assert.strictEqual(coletivos.body.itens[1].quantidadePedida, 2.5);
+    assert.strictEqual(coletivos.body.itens[1].nome, 'Cimento Mauá CP II-F 50kg');
+    assert.ok(coletivos.body.itens[2].avisoUnidade && coletivos.body.itens[2].avisoUnidade.includes('10 cx'));
+    assert.ok(coletivos.body.sugestoesComplementares.some((s) => s.termoBusca === 'argamassa'));
+    console.log('OK: Coletivos (500, 2.5), aviso m²->cx e sugestões complementares validados.');
+
+    console.log('\n=== TESTE 7: Memória por loja ("Apelidos do Balcão") + rota de mídia ===');
+    const aprend = await requisitar(server, 'POST', '/aprender-sinonimo', {
+      termoBuscado: 'cuba 100',
+      produtoId: 'MAT-011',
+      produtoNome: 'Joelho 90° Soldável com Rosca 1/2" (20mm) PVC'
+    });
+    assert.strictEqual(aprend.status, 200);
+
+    const usaAprendido = await requisitar(server, 'POST', '/gerar-orcamento', {
+      texto: '3 cuba 100'
+    });
+    assert.strictEqual(usaAprendido.status, 200);
+    assert.strictEqual(usaAprendido.body.itens[0].encontrado, true);
+    assert.strictEqual(usaAprendido.body.itens[0].aprendidoDaLoja, true);
+
+    const limpaMem = await requisitar(server, 'DELETE', '/memoria-sinonimos');
+    assert.strictEqual(limpaMem.status, 200);
+
+    const midiaSemKey = await requisitar(server, 'POST', '/interpretar-midia', {
+      tipo: 'imagem',
+      mimeType: 'image/png',
+      base64: 'AA=='
+    });
+    assert.strictEqual(midiaSemKey.status, 400);
+
+    console.log('\n=== TESTE 8: "um saco de argamassa" + sugestões sem falso positivo + 404 em JSON ===');
+    const arg = await requisitar(server, 'POST', '/gerar-orcamento', {
+      texto: 'um saco de argamassa'
+    });
+    assert.strictEqual(arg.status, 200);
+    assert.strictEqual(arg.body.itens[0].quantidadePedida, 1);
+    assert.strictEqual(arg.body.itens[0].nome, 'Argamassa AC-II Interna/Externa 20kg');
+    assert.ok(arg.body.sugestoesComplementares.some((s) => s.termoBusca === 'rejunte'));
+    assert.ok(!arg.body.sugestoesComplementares.some((s) => s.termoBusca === 'fita veda rosca'));
+
+    const rota404 = await requisitar(server, 'GET', '/rota-inexistente');
+    assert.strictEqual(rota404.status, 404);
+    assert.ok(rota404.body.erro);
+    console.log('OK: "um saco de argamassa", sugestões corretas e 404 JSON verificados.');
+
     console.log('\nTodos os testes passaram com sucesso!');
   } finally {
     delete process.env.LOJAS_CONFIG_JSON;

@@ -74,6 +74,15 @@ function renderizarFolha(job) {
     `
     : '';
 
+  const entregaObsHtml = (orcamento.tipoEntrega || orcamento.observacao)
+    ? `
+      <div style="margin-top:10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.88em;">
+        ${orcamento.tipoEntrega ? `<div><strong>Entrega:</strong> ${escaparHtml(orcamento.tipoEntrega)}</div>` : ''}
+        ${orcamento.observacao ? `<div style="margin-top:3px;"><strong>Observação:</strong> ${escaparHtml(orcamento.observacao)}</div>` : ''}
+      </div>
+    `
+    : '';
+
   folha.innerHTML = `
     <header class="doc-header">
       <div>
@@ -99,6 +108,7 @@ function renderizarFolha(job) {
       <span>${pag && pag.forma !== 'padrao' ? 'TOTAL FINAL' : 'TOTAL GERAL'}</span>
       <span>${escaparHtml(formatarBRL(totalExibido))}</span>
     </div>
+    ${entregaObsHtml}
   `;
 }
 

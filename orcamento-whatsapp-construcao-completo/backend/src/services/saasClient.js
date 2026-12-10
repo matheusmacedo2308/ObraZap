@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { obterPreferenciaLoja } = require('./memoriaLoja');
 
 const MOCK_PATH = path.join(__dirname, '..', 'data', 'produtos-exemplo.json');
 
@@ -75,9 +76,6 @@ function carregarMockProdutos() {
   return JSON.parse(raw);
 }
 
-/**
- * Busca até 5 produtos compatíveis no mock, ordenados por relevância.
- */
 function buscarMultiplosNoMock(termoBusca, limite = 10) {
   const produtos = carregarMockProdutos();
   const buscaNorm = normalizarTexto(termoBusca);
@@ -118,6 +116,7 @@ function buscarMultiplosNoMock(termoBusca, limite = 10) {
       id: produto.id,
       nome: produto.nome,
       unidade: produto.unidade || 'un',
+      m2PorUnidade: produto.m2PorUnidade ? Number(produto.m2PorUnidade) : null,
       preco: Number(produto.preco),
       estoque: Number(produto.estoque)
     };
@@ -131,8 +130,6 @@ function buscarMultiplosNoMock(termoBusca, limite = 10) {
     }
   }
 
-  // Se houver produtos que casam com TODOS os termos pedidos (ex: "cimento branco"),
-  // não mistura parciais (ex: "cimento votoran")
   const lista = exatos.length > 0 ? exatos : parciais;
   lista.sort((a, b) => b.pontuacao - a.pontuacao);
   return lista.slice(0, limite).map((c) => c.produto);
@@ -150,6 +147,7 @@ function normalizarItemSaas(item, saasTipo) {
       id: item.id ?? item.codigo ?? null,
       nome: String(nome),
       unidade: String(item.unidade || 'un'),
+      m2PorUnidade: null,
       preco,
       estoque: Number.isFinite(estoque) ? estoque : 0
     };
@@ -165,6 +163,7 @@ function normalizarItemSaas(item, saasTipo) {
       id: p.id ?? p.codigo ?? null,
       nome: String(nome),
       unidade: String(p.unidade || 'un'),
+      m2PorUnidade: null,
       preco,
       estoque: Number.isFinite(estoque) ? estoque : 0
     };
@@ -179,26 +178,19 @@ function normalizarItemSaas(item, saasTipo) {
     id: item.id ?? item.codigo ?? null,
     nome: String(nome),
     unidade: String(item.unidade || item.un || 'un'),
+    m2PorUnidade: item.m2PorUnidade ? Number(item.m2PorUnidade) : null,
     preco,
     estoque: Number.isFinite(estoque) ? estoque : 0
   };
 }
 
-/**
- * Consulta SOMENTE LEITURA na API do SaaS da loja configurada.
- * Suporta adaptadores: generico | bling | tiny.
- */
-async function buscarMultiplosNoSaasReal(termoBusca, lojaConfig, limite = 5) {
+async function buscarMultiplosNoSaasReal(termoBusca, lojaConfig, limite = 10) {
   const saasTipo = (lojaConfig?.saasTipo || process.env.SAAS_TIPO || 'generico').toLowerCase();
   const baseUrl = (lojaConfig?.saasApiUrl || process.env.SAAS_API_URL || '').replace(/\/$/, '');
   const apiKey = (lojaConfig?.saasApiKey || process.env.SAAS_API_KEY || '').trim();
 
-  if (!baseUrl) {
-    throw new Error('SAAS_API_URL não configurada no backend.');
-  }
-  if (!apiKey) {
-    throw new Error('SAAS_API_KEY não configurada no backend.');
-  }
+  if (!baseUrl) throw new Error('SAAS_API_URL não configurada no backend.');
+  if (!apiKey) throw new Error('SAAS_API_KEY não configurada no backend.');
 
   let url = `${baseUrl}/produtos?busca=${encodeURIComponent(termoBusca)}`;
   const authHeader = lojaConfig?.saasAuthHeader || process.env.SAAS_AUTH_HEADER || 'Authorization';
@@ -245,9 +237,12 @@ async function buscarMultiplosNoSaasReal(termoBusca, lojaConfig, limite = 5) {
 }
 
 /**
- * Busca o produto principal e até 4 alternativas parecidas.
+ * Busca considerando:
+ * 1. Memória aprendida da loja ("Apelidos do Balcão")
+ * 2. Termo principal
+ * 3. Múltiplas variações técnicas de busca (variacoesBusca)
  */
-async function buscarProdutoComAlternativas(termoBusca, termoAlternativo = null, lojaConfig = null) {
+async function buscarProdutoComAlternativas(termoBusca, variacoes = [], lojaConfig = null) {
   const useMock = lojaConfig?.useMock !== undefined
     ? Boolean(lojaConfig.useMock)
     : String(process.env.USE_MOCK || 'true').toLowerCase() === 'true';
@@ -256,18 +251,60 @@ async function buscarProdutoComAlternativas(termoBusca, termoAlternativo = null,
     ? (t) => buscarMultiplosNoMock(t, 10)
     : (t) => buscarMultiplosNoSaasReal(t, lojaConfig, 10);
 
+  const preferencia = obterPreferenciaLoja(lojaConfig?.id, termoBusca);
+  const listaVariacoes = Array.isArray(variacoes)
+    ? variacoes
+    : (variacoes ? [variacoes] : []);
+
   let candidatos = await buscador(termoBusca);
-  if (candidatos.length === 0 && termoAlternativo && termoAlternativo !== termoBusca) {
-    candidatos = await buscador(termoAlternativo);
+
+  // Se o termo principal não achou nada, tenta as variações técnicas
+  if (candidatos.length === 0) {
+    for (const v of listaVariacoes) {
+      if (!v || v === termoBusca) continue;
+      const achados = await buscador(v);
+      if (achados.length > 0) {
+        candidatos = achados;
+        break;
+      }
+    }
+  }
+
+  // Se a loja aprendeu uma preferência explícita (ex: "cuba 100" -> "Joelho..." ou marca favorita)
+  let aprendidoDaLoja = false;
+  if (preferencia) {
+    const idxPref = candidatos.findIndex(
+      (c) => (preferencia.produtoId && c.id === preferencia.produtoId)
+        || normalizarTexto(c.nome) === normalizarTexto(preferencia.produtoNome)
+    );
+
+    if (idxPref >= 0) {
+      const [preferido] = candidatos.splice(idxPref, 1);
+      candidatos.unshift(preferido);
+      aprendidoDaLoja = true;
+    } else {
+      // Caso o apelido do balcão não tenha batido por texto, busca pelo nome aprendido
+      const porNomeAprendido = await buscador(preferencia.produtoNome);
+      if (porNomeAprendido.length > 0) {
+        const idsExistentes = new Set(candidatos.map((c) => c.id || c.nome));
+        for (const p of porNomeAprendido) {
+          if (!idsExistentes.has(p.id || p.nome)) {
+            candidatos.unshift(p);
+          }
+        }
+        aprendidoDaLoja = true;
+      }
+    }
   }
 
   if (candidatos.length === 0) {
-    return { principal: null, alternativas: [] };
+    return { principal: null, alternativas: [], aprendidoDaLoja: false };
   }
 
   return {
     principal: candidatos[0],
-    alternativas: candidatos
+    alternativas: candidatos.slice(0, 10),
+    aprendidoDaLoja
   };
 }
 

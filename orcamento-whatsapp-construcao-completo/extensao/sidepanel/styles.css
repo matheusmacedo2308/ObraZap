@@ -632,6 +632,164 @@ select:focus {
   margin-top: 10px;
 }
 
+.label-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.upsell-box {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.upsell-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #166534;
+  margin-bottom: 6px;
+}
+
+.upsell-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.upsell-chip {
+  border: 1px solid #86efac;
+  background: #ffffff;
+  color: #15803d;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.upsell-chip:hover {
+  background: #dcfce7;
+}
+
+.unit-warn-badge {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.learned-badge {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #15803d;
+  background: #dcfce7;
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+.history-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-item:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.history-item-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--text);
+  display: block;
+}
+
+.history-item-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  display: block;
+}
+
+.history-item-total {
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--accent-hover);
+  white-space: nowrap;
+}
+
+.history-empty {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0;
+}
+
+.inline-edit-input {
+  width: 58px;
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 11.5px;
+  text-align: right;
+  background: #ffffff;
+  color: var(--text);
+}
+
+.inline-edit-input:focus {
+  outline: 2px solid rgba(234, 88, 12, 0.25);
+  border-color: var(--accent);
+}
+
+.inline-unit-tag {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.client-freight-grid input,
+.client-freight-grid select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12px;
+  background: #f8fafc;
+  color: var(--text);
+}
+
 .toast {
   position: fixed;
   bottom: 14px;

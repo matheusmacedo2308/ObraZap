@@ -15,10 +15,18 @@ const DEFAULT_CONFIG = {
 const PEDIDO_EXEMPLO = '200 blocos, 20 sacos de cimento, 5 barras de ferro 10mm e 2 joelho 1/2 com rosca';
 
 let configAtual = { ...DEFAULT_CONFIG };
+let apelidosBalcao = {};
+let historicoOrcamentos = [];
 let orcamentoAtual = null;
+let orcamentoIdAtual = null;
 
 const el = {
   statusConexao: document.getElementById('statusConexao'),
+  btnToggleHistorico: document.getElementById('btnToggleHistorico'),
+  painelHistorico: document.getElementById('painelHistorico'),
+  btnLimparHistorico: document.getElementById('btnLimparHistorico'),
+  btnFecharHistorico: document.getElementById('btnFecharHistorico'),
+  listaHistorico: document.getElementById('listaHistorico'),
   btnToggleConfig: document.getElementById('btnToggleConfig'),
   painelConfig: document.getElementById('painelConfig'),
   selectModoOperacao: document.getElementById('selectModoOperacao'),
@@ -33,7 +41,11 @@ const el = {
   inputParcelasSemJuros: document.getElementById('inputParcelasSemJuros'),
   inputJurosParcelado: document.getElementById('inputJurosParcelado'),
   btnSalvarConfig: document.getElementById('btnSalvarConfig'),
+  btnLimparMemoria: document.getElementById('btnLimparMemoria'),
   btnFecharConfig: document.getElementById('btnFecharConfig'),
+  btnCapturarWhatsApp: document.getElementById('btnCapturarWhatsApp'),
+  btnEnviarMidia: document.getElementById('btnEnviarMidia'),
+  inputMidiaArquivo: document.getElementById('inputMidiaArquivo'),
   btnPreencherExemplo: document.getElementById('btnPreencherExemplo'),
   textoPedido: document.getElementById('textoPedido'),
   btnGerar: document.getElementById('btnGerar'),
@@ -44,7 +56,11 @@ const el = {
   alertaGeral: document.getElementById('alertaGeral'),
   inputNomeCliente: document.getElementById('inputNomeCliente'),
   inputValorFrete: document.getElementById('inputValorFrete'),
+  selectTipoEntrega: document.getElementById('selectTipoEntrega'),
+  inputObservacao: document.getElementById('inputObservacao'),
   tabelaItens: document.getElementById('tabelaItens'),
+  boxSugestoes: document.getElementById('boxSugestoes'),
+  listaSugestoes: document.getElementById('listaSugestoes'),
   selectFormaPagamento: document.getElementById('selectFormaPagamento'),
   grupoDescontoPercentual: document.getElementById('grupoDescontoPercentual'),
   labelPercentualAjuste: document.getElementById('labelPercentualAjuste'),
@@ -110,6 +126,73 @@ function obterHeadersBackend() {
     headers['X-Loja-Token'] = configAtual.tokenLoja;
   }
   return headers;
+}
+
+async function lerJsonSeguro(resp) {
+  const texto = await resp.text();
+  try {
+    return JSON.parse(texto);
+  } catch {
+    if (texto.trim().startsWith('<')) {
+      throw new Error(
+        `O endereço ${configAtual.backendUrl} retornou uma página HTML em vez da API. Verifique se o backend Node.js atualizado está rodando nessa porta.`
+      );
+    }
+    throw new Error(`Resposta inesperada do servidor (HTTP ${resp.status}).`);
+  }
+}
+
+function normalizarChaveMemoria(termo) {
+  return String(termo || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9./\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function carregarApelidosBalcao() {
+  return new Promise((resolve) => {
+    if (!chrome?.storage?.local) {
+      resolve({});
+      return;
+    }
+    chrome.storage.local.get(['apelidosBalcao'], (res) => {
+      resolve(res.apelidosBalcao || {});
+    });
+  });
+}
+
+async function registrarAprendizadoBalcao(termoBuscado, alt) {
+  const chave = normalizarChaveMemoria(termoBuscado);
+  if (!chave || !alt?.nome) return;
+
+  apelidosBalcao[chave] = {
+    produtoId: alt.id ?? null,
+    produtoNome: alt.nome
+  };
+
+  if (chrome?.storage?.local) {
+    chrome.storage.local.set({ apelidosBalcao });
+  }
+
+  if (configAtual.modoOperacao !== 'offline') {
+    try {
+      await fetch(`${configAtual.backendUrl}/aprender-sinonimo`, {
+        method: 'POST',
+        headers: obterHeadersBackend(),
+        body: JSON.stringify({
+          termoBuscado,
+          produtoId: alt.id ?? null,
+          produtoNome: alt.nome
+        }),
+        signal: AbortSignal.timeout(3000)
+      });
+    } catch {
+      // Silencioso caso esteja em demo offline
+    }
+  }
 }
 
 function carregarConfig() {
@@ -454,6 +537,9 @@ function trocarAlternativaItem(indiceItem, indiceAltStr) {
   item.estoqueSuficiente = alt.estoqueDisponivel >= item.quantidadePedida;
   item.aviso = item.estoqueSuficiente ? null : `estoque insuficiente: só tem ${alt.estoqueDisponivel}`;
 
+  registrarAprendizadoBalcao(item.termoBuscado, alt);
+  mostrarToast(`Preferência salva para "${item.termoBuscado}"!`);
+
   recalcularTotaisOrcamento();
   renderizarOrcamento(orcamentoAtual);
 }
@@ -529,7 +615,20 @@ function renderizarOrcamento(dados) {
         const spanNome = document.createElement('span');
         spanNome.className = 'prod-nome';
         spanNome.textContent = item.nome;
+        if (item.aprendidoDaLoja) {
+          const badgeApr = document.createElement('span');
+          badgeApr.className = 'learned-badge';
+          badgeApr.textContent = '★ Preferido';
+          spanNome.appendChild(badgeApr);
+        }
         tdProd.appendChild(spanNome);
+      }
+
+      if (item.avisoUnidade) {
+        const warnUn = document.createElement('span');
+        warnUn.className = 'unit-warn-badge';
+        warnUn.textContent = item.avisoUnidade;
+        tdProd.appendChild(warnUn);
       }
 
       if (Array.isArray(item.alternativas) && item.alternativas.length > 1) {
@@ -571,37 +670,96 @@ function renderizarOrcamento(dados) {
     }
     tr.appendChild(tdProd);
 
-    const qtdTxt = item.encontrado
-      ? `${item.quantidadePedida} ${item.unidade || ''}`.trim()
-      : String(item.quantidadePedida);
-    tr.appendChild(criarCelulaTexto(qtdTxt, 'num'));
-    tr.appendChild(criarCelulaTexto(
-      !item.encontrado ? '—' : (item.aguardandoEscolha ? 'Escolha' : formatarBRL(item.precoUnitario)),
-      'num'
-    ));
-    tr.appendChild(criarCelulaTexto(
-      !item.encontrado ? '—' : (item.aguardandoEscolha ? '—' : formatarBRL(item.subtotal)),
-      'num'
-    ));
+    const tdQtd = document.createElement('td');
+    tdQtd.className = 'num';
+    if (item.encontrado && !item.aguardandoEscolha) {
+      const inpQtd = document.createElement('input');
+      inpQtd.type = 'number';
+      inpQtd.min = '0.01';
+      inpQtd.step = 'any';
+      inpQtd.className = 'inline-edit-input';
+      inpQtd.value = String(item.quantidadePedida);
+      inpQtd.title = 'Editar quantidade';
+      tdQtd.appendChild(inpQtd);
+      if (item.unidade) {
+        const spanUn = document.createElement('span');
+        spanUn.className = 'inline-unit-tag';
+        spanUn.textContent = item.unidade;
+        tdQtd.appendChild(spanUn);
+      }
 
-    const tdEstoque = document.createElement('td');
-    if (!item.encontrado || item.aguardandoEscolha) {
+      const tdUnit = document.createElement('td');
+      tdUnit.className = 'num';
+      const inpUnit = document.createElement('input');
+      inpUnit.type = 'number';
+      inpUnit.min = '0';
+      inpUnit.step = '0.01';
+      inpUnit.className = 'inline-edit-input';
+      inpUnit.value = Number(item.precoUnitario).toFixed(2);
+      inpUnit.title = 'Editar preço unitário (R$)';
+      tdUnit.appendChild(inpUnit);
+
+      const tdSub = criarCelulaTexto(formatarBRL(item.subtotal), 'num');
+      const tdEstoque = document.createElement('td');
+
+      const atualizarEstoqueCelula = () => {
+        tdEstoque.innerHTML = '';
+        tr.classList.remove('row-low-stock');
+        if (!item.estoqueSuficiente) {
+          tr.classList.add('row-low-stock');
+          const spanErro = document.createElement('span');
+          spanErro.className = 'badge-erro-estoque';
+          spanErro.textContent = item.aviso;
+          tdEstoque.appendChild(spanErro);
+        } else {
+          const spanOk = document.createElement('span');
+          spanOk.className = 'badge-ok';
+          spanOk.textContent = `${item.estoqueDisponivel} ${item.unidade || 'un'}`.trim();
+          tdEstoque.appendChild(spanOk);
+        }
+      };
+
+      const aplicarEdicaoLinha = () => {
+        const novaQtd = Number(inpQtd.value);
+        const novoPreco = Number(inpUnit.value);
+        if (Number.isFinite(novaQtd) && novaQtd > 0) item.quantidadePedida = novaQtd;
+        if (Number.isFinite(novoPreco) && novoPreco >= 0) item.precoUnitario = arredondar(novoPreco);
+        item.subtotal = arredondar(item.precoUnitario * item.quantidadePedida);
+        item.estoqueSuficiente = item.estoqueDisponivel >= item.quantidadePedida;
+        item.aviso = item.estoqueSuficiente ? null : `estoque insuficiente: só tem ${item.estoqueDisponivel}`;
+
+        tdSub.textContent = formatarBRL(item.subtotal);
+        atualizarEstoqueCelula();
+        recalcularTotaisOrcamento();
+        if (el.selectFormaPagamento.value === 'credito') popularOpcoesParcelas();
+        atualizarResumoPagamento();
+      };
+
+      inpQtd.addEventListener('input', aplicarEdicaoLinha);
+      inpUnit.addEventListener('input', aplicarEdicaoLinha);
+      inpQtd.addEventListener('change', salvarNoHistorico);
+      inpUnit.addEventListener('change', salvarNoHistorico);
+
+      atualizarEstoqueCelula();
+      tr.appendChild(tdQtd);
+      tr.appendChild(tdUnit);
+      tr.appendChild(tdSub);
+      tr.appendChild(tdEstoque);
+    } else {
+      tdQtd.textContent = item.encontrado
+        ? `${item.quantidadePedida} ${item.unidade || ''}`.trim()
+        : String(item.quantidadePedida);
+      tr.appendChild(tdQtd);
+      tr.appendChild(criarCelulaTexto(item.encontrado ? 'Escolha' : '—', 'num'));
+      tr.appendChild(criarCelulaTexto('—', 'num'));
+
+      const tdEstoque = document.createElement('td');
       const span = document.createElement('span');
       span.className = 'badge-nao-encontrado';
       span.textContent = '—';
       tdEstoque.appendChild(span);
-    } else if (!item.estoqueSuficiente) {
-      const spanErro = document.createElement('span');
-      spanErro.className = 'badge-erro-estoque';
-      spanErro.textContent = item.aviso;
-      tdEstoque.appendChild(spanErro);
-    } else {
-      const spanOk = document.createElement('span');
-      spanOk.className = 'badge-ok';
-      spanOk.textContent = `${item.estoqueDisponivel} ${item.unidade || 'un'}`.trim();
-      tdEstoque.appendChild(spanOk);
+      tr.appendChild(tdEstoque);
     }
-    tr.appendChild(tdEstoque);
 
     el.tabelaItens.appendChild(tr);
   });
@@ -609,7 +767,33 @@ function renderizarOrcamento(dados) {
   if (el.selectFormaPagamento.value === 'credito') {
     popularOpcoesParcelas();
   }
+  renderizarSugestoesComplementares(dados.sugestoesComplementares || []);
   atualizarResumoPagamento();
+  salvarNoHistorico();
+}
+
+function renderizarSugestoesComplementares(sugestoes) {
+  if (!Array.isArray(sugestoes) || sugestoes.length === 0) {
+    el.boxSugestoes.classList.add('oculto');
+    el.listaSugestoes.innerHTML = '';
+    return;
+  }
+
+  el.listaSugestoes.innerHTML = '';
+  for (const sug of sugestoes) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'upsell-chip';
+    btn.title = sug.motivo || 'Adicionar ao orçamento';
+    btn.textContent = `+ ${sug.rotulo}`;
+    btn.addEventListener('click', () => {
+      const atual = el.textoPedido.value.trim();
+      el.textoPedido.value = atual ? `${atual}, 1 ${sug.termoBusca}` : `1 ${sug.termoBusca}`;
+      gerarOrcamento();
+    });
+    el.listaSugestoes.appendChild(btn);
+  }
+  el.boxSugestoes.classList.remove('oculto');
 }
 
 async function gerarOrcamento() {
@@ -627,7 +811,8 @@ async function gerarOrcamento() {
 
   try {
     if (configAtual.modoOperacao === 'offline') {
-      const data = window.gerarOrcamentoOffline(texto);
+      orcamentoIdAtual = `orc-${Date.now()}`;
+      const data = window.gerarOrcamentoOffline(texto, apelidosBalcao);
       prepararItensParaEscolha(data);
       renderizarOrcamento(data);
       return;
@@ -641,7 +826,7 @@ async function gerarOrcamento() {
         signal: AbortSignal.timeout(8000)
       });
 
-      const data = await resp.json();
+      const data = await lerJsonSeguro(resp);
       if (resp.status === 401 || resp.status === 403) {
         throw new Error(data.erro || 'Licença inválida ou suspensa.');
       }
@@ -649,6 +834,7 @@ async function gerarOrcamento() {
         throw new Error(data.erro || 'Não foi possível gerar o orçamento.');
       }
 
+      orcamentoIdAtual = `orc-${Date.now()}`;
       prepararItensParaEscolha(data);
       renderizarOrcamento(data);
       verificarServidor();
@@ -658,7 +844,8 @@ async function gerarOrcamento() {
         || erroRede.message.includes('Failed to fetch');
 
       if (falhaConexao && configAtual.modoOperacao === 'auto' && typeof window.gerarOrcamentoOffline === 'function') {
-        const dataOffline = window.gerarOrcamentoOffline(texto);
+        orcamentoIdAtual = `orc-${Date.now()}`;
+        const dataOffline = window.gerarOrcamentoOffline(texto, apelidosBalcao);
         prepararItensParaEscolha(dataOffline);
         renderizarOrcamento(dataOffline);
         verificarServidor();
@@ -684,6 +871,8 @@ function obterOrcamentoCompleto() {
   return {
     ...orcamentoAtual,
     nomeCliente: el.inputNomeCliente.value.trim(),
+    tipoEntrega: el.selectTipoEntrega.value,
+    observacao: el.inputObservacao.value.trim(),
     pagamento
   };
 }
@@ -697,6 +886,9 @@ function formatarMensagemWhatsApp(orcamento) {
 
   if (orcamento.nomeCliente) {
     linhas.push(`Cliente: *${orcamento.nomeCliente}*`);
+  }
+  if (orcamento.tipoEntrega) {
+    linhas.push(`Entrega: ${orcamento.tipoEntrega}`);
   }
   linhas.push('');
 
@@ -729,6 +921,10 @@ function formatarMensagemWhatsApp(orcamento) {
     linhas.push(`Pagamento: *${pag.descricaoCurta}*`);
   }
   linhas.push(`*Total Final: ${formatarBRL(pag ? pag.totalFinal : orcamento.totalGeral)}*`);
+
+  if (orcamento.observacao) {
+    linhas.push(`_Obs.: ${orcamento.observacao}_`);
+  }
 
   return linhas.join('\n');
 }
@@ -809,11 +1005,247 @@ async function abrirImpressora() {
   }
 }
 
+function lerArquivoComoBase64(arquivo) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      const idx = res.indexOf(',');
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo selecionado.'));
+    reader.readAsDataURL(arquivo);
+  });
+}
+
+async function processarArquivoMidia(arquivo) {
+  if (!arquivo) return;
+  mostrarErro('');
+
+  if (configAtual.modoOperacao === 'offline') {
+    mostrarErro('Leitura de foto e áudio exige o servidor backend conectado com AI_API_KEY (OpenAI ou Gemini).');
+    return;
+  }
+
+  if (arquivo.size > 9 * 1024 * 1024) {
+    mostrarErro('Arquivo muito grande (máximo 9 MB).');
+    return;
+  }
+
+  const ehAudio = arquivo.type.startsWith('audio/') || /\.(ogg|mp3|wav|m4a)$/i.test(arquivo.name);
+  const tipo = ehAudio ? 'audio' : 'imagem';
+  const mimeType = arquivo.type || (ehAudio ? 'audio/ogg' : 'image/jpeg');
+
+  el.btnEnviarMidia.disabled = true;
+  el.btnEnviarMidia.textContent = ehAudio ? 'Transcrevendo...' : 'Lendo foto...';
+
+  try {
+    // Verifica se o backend atualizado está acessível e se possui AI_API_KEY antes de enviar arquivo pesado
+    try {
+      const checkResp = await fetch(`${configAtual.backendUrl}/health`, {
+        method: 'GET',
+        headers: obterHeadersBackend(),
+        signal: AbortSignal.timeout(3000)
+      });
+      const checkData = await lerJsonSeguro(checkResp);
+      if (checkResp.ok && checkData.midiaDisponivel === false) {
+        throw new Error('Servidor conectado, mas falta configurar AI_API_KEY (OpenAI ou Gemini) no arquivo backend/.env para ler áudio ou foto.');
+      }
+    } catch (erroCheck) {
+      if (erroCheck.name === 'TypeError' || erroCheck.name === 'TimeoutError' || erroCheck.message.includes('Failed to fetch')) {
+        throw new Error(`Servidor offline em ${configAtual.backendUrl}. Para ler áudio/foto, inicie o backend Node.js com AI_API_KEY configurada.`);
+      }
+      throw erroCheck;
+    }
+
+    const base64 = await lerArquivoComoBase64(arquivo);
+    const resp = await fetch(`${configAtual.backendUrl}/interpretar-midia`, {
+      method: 'POST',
+      headers: obterHeadersBackend(),
+      body: JSON.stringify({
+        tipo,
+        mimeType,
+        base64,
+        nomeArquivo: arquivo.name
+      }),
+      signal: AbortSignal.timeout(25000)
+    });
+    const data = await lerJsonSeguro(resp);
+    if (!resp.ok) {
+      throw new Error(data.erro || 'Não foi possível ler o arquivo.');
+    }
+    if (!data.textoExtraido) {
+      throw new Error('Nenhum item identificado no arquivo.');
+    }
+
+    el.textoPedido.value = data.textoExtraido;
+    mostrarToast(ehAudio ? 'Áudio transcrito!' : 'Lista extraída da foto!');
+    await gerarOrcamento();
+  } catch (erro) {
+    mostrarErro(erro.message);
+  } finally {
+    el.btnEnviarMidia.disabled = false;
+    el.btnEnviarMidia.textContent = '📷 Foto / 🎤 Áudio';
+    el.inputMidiaArquivo.value = '';
+  }
+}
+
+function carregarHistorico() {
+  return new Promise((resolve) => {
+    if (!chrome?.storage?.local) {
+      resolve([]);
+      return;
+    }
+    chrome.storage.local.get(['historicoOrcamentos'], (res) => {
+      resolve(Array.isArray(res.historicoOrcamentos) ? res.historicoOrcamentos : []);
+    });
+  });
+}
+
+function salvarNoHistorico() {
+  if (!orcamentoAtual) return;
+  if (!orcamentoIdAtual) orcamentoIdAtual = `orc-${Date.now()}`;
+
+  const completo = obterOrcamentoCompleto();
+  const registro = {
+    id: orcamentoIdAtual,
+    criadoEm: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+    textoOriginal: el.textoPedido.value.trim(),
+    formaPagamento: el.selectFormaPagamento.value,
+    percentualAjuste: el.inputPercentualAjuste.value,
+    parcelas: el.selectParcelas.value,
+    dados: completo
+  };
+
+  historicoOrcamentos = [registro, ...historicoOrcamentos.filter((h) => h.id !== orcamentoIdAtual)].slice(0, 20);
+  if (chrome?.storage?.local) {
+    chrome.storage.local.set({ historicoOrcamentos });
+  }
+  renderizarHistorico();
+}
+
+function renderizarHistorico() {
+  if (!el.listaHistorico) return;
+  el.listaHistorico.innerHTML = '';
+  if (historicoOrcamentos.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'history-empty';
+    p.textContent = 'Nenhum orçamento salvo ainda.';
+    el.listaHistorico.appendChild(p);
+    return;
+  }
+
+  for (const reg of historicoOrcamentos) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'history-item';
+
+    const left = document.createElement('div');
+    const title = document.createElement('span');
+    title.className = 'history-item-title';
+    title.textContent = reg.dados?.nomeCliente || reg.textoOriginal.slice(0, 34) || 'Orçamento';
+    const sub = document.createElement('span');
+    sub.className = 'history-item-sub';
+    sub.textContent = `${reg.dados?.dataEmissao || ''} às ${reg.criadoEm} • ${(reg.dados?.itens || []).length} item(ns)`;
+    left.appendChild(title);
+    left.appendChild(sub);
+
+    const total = document.createElement('span');
+    total.className = 'history-item-total';
+    total.textContent = formatarBRL(reg.dados?.pagamento?.totalFinal ?? reg.dados?.totalGeral ?? 0);
+
+    btn.appendChild(left);
+    btn.appendChild(total);
+    btn.addEventListener('click', () => {
+      reabrirDoHistorico(reg);
+    });
+    el.listaHistorico.appendChild(btn);
+  }
+}
+
+function reabrirDoHistorico(reg) {
+  if (!reg?.dados) return;
+  orcamentoIdAtual = reg.id;
+  el.textoPedido.value = reg.textoOriginal || '';
+  el.inputNomeCliente.value = reg.dados.nomeCliente || '';
+  el.inputValorFrete.value = String(reg.dados.pagamento?.frete || 0);
+  el.selectTipoEntrega.value = reg.dados.tipoEntrega || '';
+  el.inputObservacao.value = reg.dados.observacao || '';
+  el.selectFormaPagamento.value = reg.formaPagamento || 'padrao';
+  aplicarPadraoDaFormaSelecionada();
+  if (reg.percentualAjuste !== undefined) el.inputPercentualAjuste.value = reg.percentualAjuste;
+  if (reg.parcelas) el.selectParcelas.value = reg.parcelas;
+
+  const clone = JSON.parse(JSON.stringify(reg.dados));
+  renderizarOrcamento(clone);
+  el.painelHistorico.classList.add('oculto');
+  mostrarToast('Orçamento reaberto do histórico!');
+}
+
+async function capturarDoWhatsApp() {
+  mostrarErro('');
+  if (!chrome?.tabs?.query || !chrome?.scripting?.executeScript) {
+    mostrarErro('Captura automática disponível apenas na extensão instalada no Chrome.');
+    return;
+  }
+
+  el.btnCapturarWhatsApp.disabled = true;
+  el.btnCapturarWhatsApp.textContent = 'Capturando...';
+
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !tab.url || !tab.url.includes('web.whatsapp.com')) {
+      throw new Error('Abra uma conversa no WhatsApp Web (web.whatsapp.com) para capturar a mensagem.');
+    }
+
+    const resultados = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const selecao = window.getSelection ? window.getSelection().toString().trim() : '';
+        if (selecao) return selecao;
+
+        const main = document.querySelector('#main');
+        if (!main) return '';
+
+        const recebidas = Array.from(main.querySelectorAll('div.message-in span.selectable-text'));
+        const candidatas = recebidas.length > 0
+          ? recebidas
+          : Array.from(main.querySelectorAll('span.selectable-text'));
+
+        for (let i = candidatas.length - 1; i >= 0; i -= 1) {
+          const txt = (candidatas[i].innerText || candidatas[i].textContent || '').trim();
+          if (txt) return txt;
+        }
+        return '';
+      }
+    });
+
+    const textoCapturado = resultados?.[0]?.result || '';
+    if (!textoCapturado) {
+      throw new Error('Nenhuma mensagem encontrada na conversa aberta. Selecione o texto no WhatsApp e clique novamente.');
+    }
+
+    el.textoPedido.value = textoCapturado;
+    mostrarToast('Mensagem capturada do WhatsApp!');
+    await gerarOrcamento();
+  } catch (erro) {
+    mostrarErro(erro.message);
+  } finally {
+    el.btnCapturarWhatsApp.disabled = false;
+    el.btnCapturarWhatsApp.textContent = '📲 Capturar';
+  }
+}
+
 function limparTudo() {
   orcamentoAtual = null;
+  orcamentoIdAtual = null;
   el.textoPedido.value = '';
   el.inputNomeCliente.value = '';
   el.inputValorFrete.value = '0';
+  el.selectTipoEntrega.value = '';
+  el.inputObservacao.value = '';
+  el.boxSugestoes.classList.add('oculto');
+  el.listaSugestoes.innerHTML = '';
   el.secaoResultado.classList.add('oculto');
   el.tabelaItens.innerHTML = '';
   mostrarErro('');
@@ -829,9 +1261,29 @@ function salvarPreferenciaImpressao() {
 }
 
 function registrarEventos() {
+  el.btnToggleHistorico.addEventListener('click', () => {
+    el.painelConfig.classList.add('oculto');
+    renderizarHistorico();
+    el.painelHistorico.classList.toggle('oculto');
+  });
+
+  el.btnFecharHistorico.addEventListener('click', () => {
+    el.painelHistorico.classList.add('oculto');
+  });
+
+  el.btnLimparHistorico.addEventListener('click', () => {
+    historicoOrcamentos = [];
+    if (chrome?.storage?.local) chrome.storage.local.remove('historicoOrcamentos');
+    renderizarHistorico();
+    mostrarToast('Histórico limpo!');
+  });
+
   el.btnToggleConfig.addEventListener('click', () => {
+    el.painelHistorico.classList.add('oculto');
     el.painelConfig.classList.toggle('oculto');
   });
+
+  el.btnCapturarWhatsApp.addEventListener('click', capturarDoWhatsApp);
 
   el.btnFecharConfig.addEventListener('click', () => {
     el.painelConfig.classList.add('oculto');
@@ -858,6 +1310,34 @@ function registrarEventos() {
     verificarServidor();
   });
 
+  el.btnLimparMemoria.addEventListener('click', async () => {
+    apelidosBalcao = {};
+    if (chrome?.storage?.local) {
+      chrome.storage.local.remove('apelidosBalcao');
+    }
+    if (configAtual.modoOperacao !== 'offline') {
+      try {
+        await fetch(`${configAtual.backendUrl}/memoria-sinonimos`, {
+          method: 'DELETE',
+          headers: obterHeadersBackend(),
+          signal: AbortSignal.timeout(3000)
+        });
+      } catch {
+        // ignora se offline
+      }
+    }
+    mostrarToast('Memória de preferências apagada!');
+  });
+
+  el.btnEnviarMidia.addEventListener('click', () => {
+    el.inputMidiaArquivo.click();
+  });
+
+  el.inputMidiaArquivo.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) processarArquivoMidia(file);
+  });
+
   el.btnPreencherExemplo.addEventListener('click', () => {
     el.textoPedido.value = PEDIDO_EXEMPLO;
     el.textoPedido.focus();
@@ -872,12 +1352,16 @@ function registrarEventos() {
     }
   });
 
+  el.inputNomeCliente.addEventListener('change', salvarNoHistorico);
+  el.selectTipoEntrega.addEventListener('change', salvarNoHistorico);
+  el.inputObservacao.addEventListener('change', salvarNoHistorico);
   el.inputValorFrete.addEventListener('input', () => {
     if (el.selectFormaPagamento.value === 'credito') {
       popularOpcoesParcelas();
     }
     atualizarResumoPagamento();
   });
+  el.inputValorFrete.addEventListener('change', salvarNoHistorico);
 
   el.selectFormaPagamento.addEventListener('change', aplicarPadraoDaFormaSelecionada);
   el.selectParcelas.addEventListener('change', () => {
@@ -897,6 +1381,8 @@ function registrarEventos() {
 
 async function iniciar() {
   configAtual = await carregarConfig();
+  apelidosBalcao = await carregarApelidosBalcao();
+  historicoOrcamentos = await carregarHistorico();
   preencherInputsConfig();
   if (configAtual.formatoPapel) el.selectFormatoPapel.value = configAtual.formatoPapel;
   if (configAtual.modoCor) el.selectModoCor.value = configAtual.modoCor;

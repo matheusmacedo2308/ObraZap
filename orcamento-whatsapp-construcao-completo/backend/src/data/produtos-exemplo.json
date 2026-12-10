@@ -150,5 +150,46 @@
     "preco": 34.50,
     "estoque": 12,
     "sinonimos": ["disjuntor 32a", "disjuntor bipolar 32a", "disjuntor 32", "chave disjuntora 32a"]
+  },
+  {
+    "id": "MAT-015",
+    "nome": "Piso Porcelanato Acetinado 60x60cm (Caixa 2,20m²)",
+    "unidade": "cx",
+    "m2PorUnidade": 2.2,
+    "preco": 119.90,
+    "estoque": 40,
+    "sinonimos": ["piso", "porcelanato", "piso 60x60", "porcelanato 60x60", "caixa de piso"]
+  },
+  {
+    "id": "MAT-016",
+    "nome": "Fita Veda-Rosca 18mm x 25m",
+    "unidade": "un",
+    "preco": 7.50,
+    "estoque": 95,
+    "sinonimos": ["fita veda rosca", "veda rosca", "teflon"]
+  },
+  {
+    "id": "MAT-017",
+    "nome": "Adesivo Plástico Cola PVC 75g",
+    "unidade": "un",
+    "preco": 9.90,
+    "estoque": 50,
+    "sinonimos": ["cola pvc", "adesivo pvc", "cola de cano"]
+  },
+  {
+    "id": "MAT-018",
+    "nome": "Rejunte Flexível 1kg Cinza",
+    "unidade": "pct",
+    "preco": 12.90,
+    "estoque": 75,
+    "sinonimos": ["rejunte", "rejunte 1kg", "rejunte flexivel"]
+  },
+  {
+    "id": "MAT-019",
+    "nome": "Fita Isolante 19mm x 20m Antichama",
+    "unidade": "un",
+    "preco": 8.90,
+    "estoque": 80,
+    "sinonimos": ["fita isolante", "isolante"]
   }
 ]

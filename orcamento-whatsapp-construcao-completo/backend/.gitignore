@@ -1,0 +1,6 @@
+node_modules/
+.env
+lojas.json
+src/data/memoria-lojas.json
+
+
