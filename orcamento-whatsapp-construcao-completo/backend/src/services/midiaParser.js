@@ -3,10 +3,43 @@
  * Requer AI_API_KEY configurada no backend (Gemini ou OpenAI).
  */
 
+function limparMimeType(mimeType, tipo) {
+  const base = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  if (!base) return tipo === 'audio' ? 'audio/ogg' : 'image/jpeg';
+  if (base === 'audio/opus') return 'audio/ogg';
+  return base;
+}
+
+async function formatarErroIa(resp, contexto) {
+  let detalhe = '';
+  let codigo = '';
+  try {
+    const corpo = await resp.json();
+    detalhe = corpo?.error?.message || corpo?.message || '';
+    codigo = corpo?.error?.code || corpo?.error?.status || '';
+  } catch {
+    // ignora se corpo não for JSON
+  }
+
+  if (resp.status === 429) {
+    if (codigo === 'insufficient_quota' || /quota|billing|credit/i.test(detalhe)) {
+      return `Sem saldo/crédito na API (${contexto} 429). Adicione créditos na conta OpenAI ou use AI_PROVIDER=gemini no Render.`;
+    }
+    return `Limite temporário de requisições da IA atingido (${contexto} 429). Aguarde alguns segundos e tente novamente.`;
+  }
+
+  if (resp.status === 401 || resp.status === 403) {
+    return `Chave AI_API_KEY inválida ou sem permissão (${contexto} ${resp.status}).`;
+  }
+
+  return `Falha no ${contexto} (${resp.status})${detalhe ? `: ${detalhe}` : '.'}`;
+}
+
 async function interpretarComGemini({ tipo, mimeType, base64 }) {
   const apiKey = (process.env.AI_API_KEY || '').trim();
   const model = process.env.AI_MODEL || 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const mimeLimpo = limparMimeType(mimeType, tipo);
 
   const instrucao = tipo === 'audio'
     ? 'Transcreva exatamente os produtos e quantidades pedidos neste áudio de cliente de loja de material de construção. Retorne APENAS uma linha por item, ex: "20 sacos de cimento\\n200 blocos". Não inclua explicações.'
@@ -20,7 +53,7 @@ async function interpretarComGemini({ tipo, mimeType, base64 }) {
         {
           parts: [
             { text: instrucao },
-            { inlineData: { mimeType, data: base64 } }
+            { inlineData: { mimeType: mimeLimpo, data: base64 } }
           ]
         }
       ],
@@ -29,7 +62,9 @@ async function interpretarComGemini({ tipo, mimeType, base64 }) {
   });
 
   if (!resp.ok) {
-    throw new Error(`Falha no Gemini ao ler ${tipo} (${resp.status}).`);
+    const err = new Error(await formatarErroIa(resp, `Gemini (${tipo})`));
+    err.statusCode = resp.status === 429 ? 429 : 502;
+    throw err;
   }
 
   const data = await resp.json();
@@ -41,6 +76,7 @@ async function interpretarImagemOpenAI({ mimeType, base64 }) {
   const apiKey = (process.env.AI_API_KEY || '').trim();
   const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
   const model = process.env.AI_MODEL || 'gpt-4o-mini';
+  const mimeLimpo = limparMimeType(mimeType, 'imagem');
 
   const resp = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -61,7 +97,7 @@ async function interpretarImagemOpenAI({ mimeType, base64 }) {
             },
             {
               type: 'image_url',
-              image_url: { url: `data:${mimeType};base64,${base64}` }
+              image_url: { url: `data:${mimeLimpo};base64,${base64}` }
             }
           ]
         }
@@ -70,7 +106,9 @@ async function interpretarImagemOpenAI({ mimeType, base64 }) {
   });
 
   if (!resp.ok) {
-    throw new Error(`Falha na OpenAI Vision ao ler imagem (${resp.status}).`);
+    const err = new Error(await formatarErroIa(resp, 'OpenAI Vision'));
+    err.statusCode = resp.status === 429 ? 429 : 502;
+    throw err;
   }
 
   const data = await resp.json();
@@ -80,16 +118,17 @@ async function interpretarImagemOpenAI({ mimeType, base64 }) {
 async function interpretarAudioOpenAI({ mimeType, base64, nomeArquivo }) {
   const apiKey = (process.env.AI_API_KEY || '').trim();
   const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const mimeLimpo = limparMimeType(mimeType, 'audio');
 
   const buffer = Buffer.from(base64, 'base64');
-  const extensao = mimeType.includes('ogg') ? 'ogg'
-    : (mimeType.includes('mp3') || mimeType.includes('mpeg') ? 'mp3'
-      : (mimeType.includes('wav') ? 'wav' : 'm4a'));
+  const extensao = mimeLimpo.includes('ogg') ? 'ogg'
+    : (mimeLimpo.includes('mp3') || mimeLimpo.includes('mpeg') ? 'mp3'
+      : (mimeLimpo.includes('wav') ? 'wav' : 'm4a'));
 
   const form = new FormData();
   form.append('model', process.env.AI_AUDIO_MODEL || 'whisper-1');
   form.append('language', 'pt');
-  form.append('file', new Blob([buffer], { type: mimeType }), nomeArquivo || `audio.${extensao}`);
+  form.append('file', new Blob([buffer], { type: mimeLimpo }), nomeArquivo || `audio.${extensao}`);
 
   const resp = await fetch(`${baseUrl}/audio/transcriptions`, {
     method: 'POST',
@@ -98,7 +137,9 @@ async function interpretarAudioOpenAI({ mimeType, base64, nomeArquivo }) {
   });
 
   if (!resp.ok) {
-    throw new Error(`Falha no Whisper OpenAI ao transcrever áudio (${resp.status}).`);
+    const err = new Error(await formatarErroIa(resp, 'Whisper OpenAI'));
+    err.statusCode = resp.status === 429 ? 429 : 502;
+    throw err;
   }
 
   const data = await resp.json();
